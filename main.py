@@ -1,0 +1,921 @@
+import datetime
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from google import genai
+from google.genai import types
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
+from googleapiclient.http import MediaFileUpload
+from gradio_client import Client, handle_file
+
+from audio_engine import (
+    generate_cartoon_bgm,
+    generate_english_voiceover,
+    generate_transition_sfx,
+)
+
+# --- CORE CONFIGURATION ---
+LTX_SPACE_ID = "Lightricks/LTX-2.5"
+HISTORY_FILE = "history.json"
+WORK_DIR = Path("build_tmp")
+IST_TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+
+# --- ANTI-BOT DEFAULTS (Override via GitHub Variables/Secrets) ---
+DEFAULT_DAILY_MODE = "rotate345"  # Options: "ramp1", "ramp2", "rotate345"
+DEFAULT_CHANNEL_SEED = 94721      # Unique number for this channel only
+
+# 4 weekly patterns rotating every 14 days (Mon..Sun).
+# The weekly random Mon-Fri off-day overrides that day to 0; Sat & Sun always stay active.
+WEEKLY_PATTERNS = [
+    [3, 4, 5, 3, 4, 5, 4],
+    [4, 3, 4, 5, 3, 4, 5],
+    [5, 4, 3, 4, 5, 5, 4],
+    [3, 5, 4, 3, 5, 4, 5],
+]
+
+# Maps GitHub cron UTC schedules (9:15 PM to 1:50 AM IST, ~65-70 min apart) -> Slot index 0..4
+CRON_TO_SLOT = {
+    "45 15 * * *": 0,  # 9:15 PM IST  -> publishes ~11:10 PM IST (12:40 PM EST)
+    "55 16 * * *": 1,  # 10:25 PM IST -> publishes ~12:12 AM IST (1:42 PM EST)
+    "5 18 * * *": 2,   # 11:35 PM IST -> publishes ~1:18 AM IST  (2:48 PM EST)
+    "10 19 * * *": 3,  # 12:40 AM IST -> publishes ~2:22 AM IST  (3:52 PM EST)
+    "20 20 * * *": 4,  # 1:50 AM IST  -> publishes ~3:35 AM IST  (5:05 PM EST)
+}
+
+# Publish target bases in IST (between 11:00 PM and 4:00 AM IST, ±15m jitter, 61-120m ahead of upload)
+IST_PUBLISH_TARGETS = [
+    (23, 10),  # Slot 0: ~11:10 PM IST
+    (0, 12),   # Slot 1: ~12:12 AM IST
+    (1, 18),   # Slot 2: ~1:18 AM IST
+    (2, 22),   # Slot 3: ~2:22 AM IST
+    (3, 35),   # Slot 4: ~3:35 AM IST
+]
+
+WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+# 8 USA Kids & Family 3D Animation Concepts (all reference categories covered)
+CONCEPTS = [
+    {
+        "id": "animal_slapstick",
+        "name": "3D Animal Slapstick & Spicy/Sour Reaction",
+        "has_labels": False,
+        "style_guide": "Wordless Pixar-style 3D animal comedy (cute chubby green frog, otter, or kitten). Simple slapstick reaction like eating a bright red chili or sour lemon, cartoonish steam from ears, bouncy jump. NO text on screen.",
+    },
+    {
+        "id": "fruit_dino_asmr",
+        "name": "Fruit-Dino & Plush Creature ASMR",
+        "has_labels": False,
+        "style_guide": "Adorable hybrid fruit-animal plush 3D creature (strawberry baby dino or watermelon hippo) discovering and happily munching giant glossy jelly fruit in a sunny colorful forest. Crisp crunching sounds. NO text on screen.",
+    },
+    {
+        "id": "animal_food_race",
+        "name": "Animal Food Race & Funny Sharing Twist",
+        "has_labels": False,
+        "style_guide": "Two cute 3D animals (puppy and kitten, or duckling and bunny) racing toward a giant cupcake or ice cream cone, clumsy funny tumble with frosting on nose, then happily sharing. NO text on screen.",
+    },
+    {
+        "id": "colors_surprise_box",
+        "name": "Colors & Magic Surprise Box Loop",
+        "has_labels": True,
+        "style_guide": "Bright 3D toy world where a cute mascot opens colorful surprise boxes or gumball machine revealing glowing RED, BLUE, and YELLOW bouncy balls. Include 1-word pop-up labels per scene (e.g., RED!, BLUE!, YELLOW!) and short cheerful English voiceover.",
+    },
+    {
+        "id": "counting_tiny_giant",
+        "name": "1-2-3 Counting & Tiny vs Giant",
+        "has_labels": True,
+        "style_guide": "Cute 3D counting or size comparison (1, 2, 3 bouncing ducklings or a tiny mouse carrying a giant cheese wedge). Include short 1-2 word labels per scene (e.g., ONE!, TWO!, THREE! or TINY!, GIANT!) and cheerful English voiceover.",
+    },
+    {
+        "id": "animal_sounds_guess",
+        "name": "Animal Sounds Guessing Game",
+        "has_labels": True,
+        "style_guide": "Playful 3D hide-and-seek where cute ears peek behind colorful bushes making animal sounds before jumping out happily. Include short labels per scene (e.g., WHO IS IT?, MOO!, COW!) and cheerful English voiceover.",
+    },
+    {
+        "id": "toy_farm_rescue",
+        "name": "3D Toy Farm & Mini Vehicle Rescue",
+        "has_labels": False,
+        "style_guide": "Bright 3D miniature toy world where a cute smiling red mini tractor or fire truck helps a baby duckling out of a muddy puddle onto green grass. Horn honks and happy bounce. NO text on screen.",
+    },
+    {
+        "id": "cozy_magic_loop",
+        "name": "Cozy Magic Tricks & Bouncy Loop",
+        "has_labels": False,
+        "style_guide": "Cute 3D bunny or bear wearing a tiny magician hat waves a star wand and accidentally turns a carrot into giant floating bouncy marshmallows and bubbles. Seamless loop feeling. NO text on screen.",
+    },
+]
+
+NEGATIVE_PROMPT_SUFFIX = (
+    " Smooth Pixar-style 3D render, bright studio lighting, clean edges, stable character proportions, "
+    "no background music, crisp sound effects only. Avoid distorted face, extra limbs, morphing, "
+    "melting, blurry, flickering, watermarks, or text."
+)
+
+# Forbidden tags/hashtags so YouTube keeps 'Not Made for Kids' active
+BANNED_KID_TAGS = {
+    "nurseryrhymes", "babysongs", "toddlers", "forkids", "kidssongs",
+    "babysong", "nurseryrhyme", "toddler", "preschool", "babyvideos",
+}
+
+
+# --- ANTI-BOT SCHEDULING ENGINE ---
+
+def get_cycle_date(now_ist: datetime.datetime) -> datetime.date:
+    """Groups 9:15 PM - 1:50 AM IST slots under the same evening broadcast day."""
+    return (now_ist - datetime.timedelta(hours=5)).date()
+
+
+def get_week_index(cycle_date: datetime.date) -> int:
+    """Week index relative to Monday Dec 29, 2025."""
+    week_monday = cycle_date - datetime.timedelta(days=cycle_date.weekday())
+    anchor_monday = datetime.date(2025, 12, 29)
+    return (week_monday - anchor_monday).days // 7
+
+
+def get_weekly_off_day(week_idx: int, channel_seed: int) -> int:
+    """Deterministic Mon(0)..Fri(4) off-day per week, never equal to the previous week."""
+    if week_idx < 0:
+        return random.Random(channel_seed * 100003 + week_idx).randint(0, 4)
+
+    prev_off = -1
+    off_day = 0
+    for w in range(week_idx + 1):
+        rng = random.Random(f"{channel_seed}-offday-w{w}")
+        choices = [d for d in range(5) if d != prev_off]
+        off_day = rng.choice(choices)
+        prev_off = off_day
+    return off_day
+
+
+def get_daily_plan(cycle_date: datetime.date, channel_seed: int, daily_mode: str) -> tuple[bool, int, list[int]]:
+    """Returns (is_off_day, off_weekday_index, active_slot_indices)."""
+    week_idx = get_week_index(cycle_date)
+    off_day = get_weekly_off_day(week_idx, channel_seed)
+    weekday = cycle_date.weekday()  # Mon=0 .. Sun=6
+
+    # Enforce 1 random day off Mon-Fri; Saturday (5) & Sunday (6) always stay ON
+    if weekday < 5 and weekday == off_day:
+        return True, off_day, []
+
+    rng_day = random.Random(f"{channel_seed}-slots-{cycle_date.isoformat()}")
+    mode = (daily_mode or DEFAULT_DAILY_MODE).strip().lower()
+
+    if mode == "ramp1":
+        count = 1
+    elif mode == "ramp2":
+        count = rng_day.choice([1, 2])
+    else:  # rotate345 (default): auto-rotates 4 patterns every 14 days
+        pattern_idx = ((week_idx // 2) + channel_seed) % len(WEEKLY_PATTERNS)
+        count = WEEKLY_PATTERNS[pattern_idx][weekday]
+
+    active_slots = sorted(rng_day.sample(range(5), count))
+    return False, off_day, active_slots
+
+
+def resolve_slot_index(event_name: str, schedule_cron: str, manual_slot_env: str, now_ist: datetime.datetime) -> int:
+    if event_name == "workflow_dispatch":
+        if manual_slot_env.isdigit() and 0 <= int(manual_slot_env) <= 4:
+            return int(manual_slot_env)
+        return 0
+
+    cron_key = (schedule_cron or "").strip()
+    if cron_key in CRON_TO_SLOT:
+        return CRON_TO_SLOT[cron_key]
+
+    # Fallback by closest IST minute-of-day
+    approx_ist_minutes = [21 * 60 + 15, 22 * 60 + 25, 23 * 60 + 35, 0 * 60 + 40, 1 * 60 + 50]
+    cur_min = now_ist.hour * 60 + now_ist.minute
+    def dist(a: int, b: int) -> int:
+        d = abs(a - b)
+        return min(d, 1440 - d)
+    return min(range(5), key=lambda idx: dist(cur_min, approx_ist_minutes[idx]))
+
+
+def compute_publish_at_utc(slot_idx: int, is_manual: bool, has_explicit_slot: bool) -> tuple[str, datetime.datetime, int]:
+    """Schedules private video at USA prime time (11 PM-4 AM IST) ±15m, avoiding :00/:30, 61-120m ahead."""
+    now_ist = datetime.datetime.now(IST_TZ)
+    rng = random.Random()
+    min_pub = now_ist + datetime.timedelta(minutes=61)
+    max_pub = now_ist + datetime.timedelta(minutes=120)
+
+    if is_manual and not has_explicit_slot:
+        target = now_ist + datetime.timedelta(minutes=rng.randint(65, 112))
+    else:
+        base_h, base_m = IST_PUBLISH_TARGETS[slot_idx]
+        target = None
+        for day_offset in (-1, 0, 1):
+            d = now_ist.date() + datetime.timedelta(days=day_offset)
+            cand = datetime.datetime(d.year, d.month, d.day, base_h, base_m, 0, tzinfo=IST_TZ)
+            if cand > now_ist:
+                target = cand
+                break
+        if target is None:
+            d = now_ist.date() + datetime.timedelta(days=1)
+            target = datetime.datetime(d.year, d.month, d.day, base_h, base_m, 0, tzinfo=IST_TZ)
+
+        target += datetime.timedelta(minutes=rng.randint(-15, 15))
+
+        # Keep inside 11:00 PM - 4:00 AM IST window for scheduled slots
+        if not is_manual:
+            if slot_idx == 0 and target.hour == 22:
+                target = target.replace(hour=23, minute=rng.randint(1, 14))
+            elif slot_idx == 4 and 4 <= target.hour < 12:
+                target = target.replace(hour=3, minute=rng.randint(46, 58))
+
+            # Guarantee 61 to 120 minutes advance processing window
+            if target < min_pub:
+                target = min_pub + datetime.timedelta(minutes=rng.randint(1, 4))
+            elif target > max_pub:
+                target = max_pub - datetime.timedelta(minutes=rng.randint(1, 4))
+        else:
+            if target < min_pub:
+                target = min_pub + datetime.timedelta(minutes=rng.randint(1, 4))
+
+    target = target.replace(second=0, microsecond=0)
+
+    # Never land on fixed :00 or :30 (also guarantees UTC :00/:30 avoided since IST is UTC+5:30)
+    if target.minute in (0, 30):
+        step = rng.choice([2, 3, 4])
+        if (not is_manual) and (target + datetime.timedelta(minutes=step) > max_pub):
+            target -= datetime.timedelta(minutes=step)
+        else:
+            target += datetime.timedelta(minutes=step)
+
+    while target < min_pub:
+        target += datetime.timedelta(minutes=1)
+    while target.minute in (0, 30):
+        target += datetime.timedelta(minutes=1)
+
+    lead_minutes = int(round((target - now_ist).total_seconds() / 60.0))
+    target_utc = target.astimezone(datetime.timezone.utc)
+    return target_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), target, lead_minutes
+
+
+# --- AUTH, HISTORY & HELPERS ---
+
+def load_hf_tokens() -> list[str]:
+    """Collects up to 20 HF tokens from HF_TOKENS (comma-separated) and/or HF_TOKEN_1..20."""
+    tokens = []
+    bulk = os.environ.get("HF_TOKENS", "")
+    if bulk.strip():
+        for t in bulk.split(","):
+            t = t.strip()
+            if t and t not in tokens:
+                tokens.append(t)
+
+    for i in range(1, 21):
+        t = os.environ.get(f"HF_TOKEN_{i}", "").strip()
+        if t and t not in tokens:
+            tokens.append(t)
+
+    if not tokens:
+        raise RuntimeError("No Hugging Face tokens found! Add HF_TOKENS or HF_TOKEN_1..20 in GitHub Secrets.")
+    print(f"[Auth] Loaded {len(tokens)} Hugging Face token(s) for ZeroGPU rotation.")
+    return tokens
+
+
+def get_youtube_client():
+    """Creates YouTube Data API v3 client using the token's granted OAuth scopes."""
+    creds = Credentials(
+        token=None,
+        refresh_token=os.environ["YT_REFRESH_TOKEN"],
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=os.environ["YT_CLIENT_ID"],
+        client_secret=os.environ["YT_CLIENT_SECRET"],
+    )
+    creds.refresh(Request())
+    return build("youtube", "v3", credentials=creds)
+
+
+def load_history() -> list[dict]:
+    if os.path.exists(HISTORY_FILE):
+        try:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, list) else []
+        except Exception:
+            return []
+    return []
+
+
+def save_history(history: list[dict]) -> None:
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        json.dump(history[-150:], f, indent=2, ensure_ascii=False)
+
+
+def pick_concept(history: list[dict]) -> dict:
+    used_ids = [item.get("concept_id") for item in history[-7:]]
+    candidates = [c for c in CONCEPTS if c["id"] not in used_ids] or CONCEPTS
+    return candidates[len(history) % len(candidates)]
+
+
+def sanitize_text_for_mfk_no(text: str) -> str:
+    """Removes hashtag triggers that might cause YouTube to reclassify the video as Made for Kids."""
+    cleaned = text or ""
+    for tag in BANNED_KID_TAGS:
+        cleaned = re.sub(rf"#\s*{re.escape(tag)}\b", "", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
+def sanitize_tags(tags: list[str] | None, fallback_concept: str) -> list[str]:
+    base_candidates = list(tags or []) + ["3d animation", "cute animals", "funny cartoon", "animation", "shorts"]
+    result = []
+    seen = set()
+    total_chars = 0
+    for raw in base_candidates:
+        t = re.sub(r"[^a-zA-Z0-9\s-]", "", str(raw)).strip()
+        key = t.lower().replace(" ", "")
+        if not t or len(t) < 2 or key in seen or key in BANNED_KID_TAGS:
+            continue
+        if total_chars + len(t) + 1 > 430 or len(result) >= 12:
+            break
+        result.append(t)
+        seen.add(key)
+        total_chars += len(t) + 1
+    if not result:
+        return ["3d animation", "funny cartoon", fallback_concept[:20], "shorts"]
+    return result
+
+
+def make_unique_filename(slug: str, concept_id: str) -> str:
+    """Generates unique filename like frog_chili_dec20_4821.mp4 instead of short.mp4."""
+    clean_slug = re.sub(r"[^a-z0-9_]", "", (slug or "").lower().replace(" ", "_").replace("-", "_"))
+    clean_slug = re.sub(r"_+", "_", clean_slug).strip("_")[:24]
+    if not clean_slug:
+        clean_slug = concept_id[:16]
+    date_tag = datetime.datetime.now(IST_TZ).strftime("%b%d").lower()
+    rand_digits = random.randint(1000, 9999)
+    return f"{clean_slug}_{date_tag}_{rand_digits}.mp4"
+
+
+# --- AUTO-COMMENT ENGINE (For Newly Published Videos) ---
+
+def post_pending_comments(history: list[dict]) -> None:
+    """Posts creator engagement questions via YouTube API once scheduled videos go public."""
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    pending = [
+        item for item in history
+        if item.get("video_id")
+        and item.get("pin_comment")
+        and item.get("comment_posted") is False
+        and item.get("comment_attempts", 0) < 5
+    ]
+    if not pending:
+        return
+
+    ready = []
+    for item in pending:
+        sched_str = item.get("scheduled_utc", "")
+        if not sched_str:
+            continue
+        try:
+            sched_dt = datetime.datetime.strptime(sched_str, "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=datetime.timezone.utc
+            )
+            if now_utc >= sched_dt + datetime.timedelta(minutes=3):
+                ready.append(item)
+        except Exception:
+            continue
+
+    if not ready:
+        return
+
+    print(f"[Auto-Comment] Found {len(ready)} newly public video(s) ready for creator comment...")
+    try:
+        youtube = get_youtube_client()
+    except Exception as e:
+        print(f"[Auto-Comment Warning] Could not init YouTube client: {e}")
+        return
+
+    changed = False
+    for item in ready[:5]:
+        vid = item["video_id"]
+        comment_text = item["pin_comment"]
+        try:
+            resp = youtube.commentThreads().insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "videoId": vid,
+                        "topLevelComment": {
+                            "snippet": {"textOriginal": comment_text}
+                        },
+                    }
+                },
+            ).execute()
+            item["comment_posted"] = True
+            item["comment_id"] = resp.get("id", "")
+            changed = True
+            print(
+                f"[Auto-Comment Posted] https://youtube.com/shorts/{vid} | "
+                f"Comment: \"{comment_text}\" (Open YouTube app to tap Pin — API does not support pinning.)"
+            )
+        except HttpError as e:
+            item["comment_attempts"] = item.get("comment_attempts", 0) + 1
+            changed = True
+            print(
+                f"[Auto-Comment Note] Video {vid} failed (attempt {item['comment_attempts']}): {e}. "
+                "Ensure YT_REFRESH_TOKEN includes youtube.force-ssl scope."
+            )
+        except Exception as e:
+            item["comment_attempts"] = item.get("comment_attempts", 0) + 1
+            changed = True
+            print(f"[Auto-Comment Note] Video {vid} error: {e}")
+
+    if changed:
+        save_history(history)
+
+
+# --- GEMINI STORY DIRECTOR & UNIQUE METADATA ---
+
+def generate_story_plan(concept: dict, history: list[dict]) -> dict:
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    recent_titles = [h.get("title", "") for h in history[-20:]]
+
+    prompt = f"""
+You are a senior 3D animation director creating a viral 15-second vertical YouTube Short for a USA kids & family audience.
+
+Selected Concept: {concept['name']}
+Creative Direction: {concept['style_guide']}
+Labels Allowed: {concept['has_labels']}
+Avoid repeating these recent topics: {recent_titles}
+
+STRICT ANTI-GLITCH & QUALITY RULES:
+1. Create exactly 3 sequential 5-second scenes (Hook -> Funny Twist -> Climax/Loop).
+2. Keep the EXACT SAME character description and background across all 3 scenes so Last-Frame Chaining keeps the character consistent.
+3. Maximum 1 or 2 cute 3D characters. Keep physical action super simple (looking, hopping, eating, bouncing, opening box) — NO weapons, NO complex finger movements, NO crowds.
+4. Never ask the video AI to render text inside the scene prompts.
+5. If Labels Allowed is true, provide a 1-2 word uppercase pop_label per scene (e.g., "RED!", "1-2-3!", "COW!") and a short 3-second cheerful English voiceover sentence. If Labels Allowed is false, set pop_label to "" for all scenes and voiceover_text to "".
+
+UNIQUE METADATA & ANTI-BOT RULES:
+6. Write a UNIQUE, natural 2-line US English description (no robotic boilerplate or repeated template wording) ending with 4-5 relevant family animation hashtags including #Shorts (DO NOT use #nurseryrhymes, #babysongs, #toddlers, or #forkids so YouTube keeps 'Not Made for Kids' active).
+7. Generate 8-10 unique video-specific SEO tags (lowercase phrases, no # symbol, no kid-restricted tags).
+8. Generate a short, friendly 1-sentence pin_comment question (with 1 emoji) to invite replies from viewers.
+9. Provide a 2-word lowercase underscore file_slug describing this exact video (e.g., "frog_chili").
+
+Return ONLY valid JSON matching this schema:
+{{
+  "file_slug": "two_words",
+  "character_anchor": "Exact fixed visual description of the main 3D character and setting",
+  "scenes": [
+    {{
+      "scene_number": 1,
+      "visual_prompt": "Detailed 5-second camera shot + single simple action + sound effects description",
+      "pop_label": ""
+    }},
+    {{
+      "scene_number": 2,
+      "visual_prompt": "Continuation from last frame + funny twist action + sound effects description",
+      "pop_label": ""
+    }},
+    {{
+      "scene_number": 3,
+      "visual_prompt": "Continuation from last frame + cute climax reaction + sound effects description",
+      "pop_label": ""
+    }}
+  ],
+  "voiceover_text": "",
+  "title": "Catchy 45-char US English title with 1 emoji #Shorts",
+  "description": "Natural line 1 about what happens.\nNatural line 2 playful viewer line + #3danimation #cuteanimals #funnycartoon #Shorts",
+  "tags": ["tag one", "tag two"],
+  "pin_comment": "Short engaging question for viewers? 😄"
+}}
+"""
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.9,
+        ),
+    )
+    return json.loads(response.text)
+
+
+# --- LTX-2.5 VIDEO GENERATION (20-TOKEN ROTATION + LAST-FRAME CHAINING) ---
+
+def resolve_ltx_endpoint(client: Client) -> str:
+    try:
+        api_info = client.view_api(return_format="dict")
+        named = api_info.get("named_endpoints", {})
+        for ep_name, ep_details in named.items():
+            param_names = [p.get("parameter_name", "") for p in ep_details.get("parameters", [])]
+            if "prompt" in param_names and "duration_s" in param_names:
+                return ep_name
+    except Exception as e:
+        print(f"[API Inspect Note] Falling back to /run ({e})")
+    return "/run"
+
+
+def _find_video_path(result) -> str | None:
+    if isinstance(result, str) and os.path.exists(result):
+        return result
+    if isinstance(result, dict):
+        for key in ("video", "path", "url"):
+            val = result.get(key)
+            found = _find_video_path(val)
+            if found:
+                return found
+    if isinstance(result, (list, tuple)):
+        for item in result:
+            found = _find_video_path(item)
+            if found:
+                return found
+    return None
+
+
+def extract_video_path(result) -> str:
+    found = _find_video_path(result)
+    if found:
+        return found
+    raise ValueError(f"Unexpected LTX-2.5 output structure: {result}")
+
+
+def generate_scene_with_rotation(
+    prompt: str,
+    init_image_path: str | None,
+    out_mp4: Path,
+    tokens: list[str],
+    exhausted_tokens: set[str],
+) -> Path:
+    full_prompt = f"{prompt}{NEGATIVE_PROMPT_SUFFIX}"
+
+    for idx, token in enumerate(tokens, start=1):
+        if token in exhausted_tokens:
+            continue
+
+        print(f"[LTX-2.5] Generating {out_mp4.name} using Token #{idx}...")
+        try:
+            client = Client(LTX_SPACE_ID, token=token)
+            endpoint = resolve_ltx_endpoint(client)
+            img_arg = handle_file(init_image_path) if init_image_path and os.path.exists(init_image_path) else None
+
+            result = client.predict(
+                prompt=full_prompt,
+                image_path=img_arg,
+                height=896,
+                width=512,
+                duration_s=5,
+                seed=random.randint(1, 2147483640),
+                decoder="conv",
+                auto_len=False,
+                randomize_seed=True,
+                do_enhance=False,
+                api_name=endpoint,
+            )
+
+            video_file = extract_video_path(result)
+            if os.path.getsize(video_file) < 25_000:
+                raise RuntimeError("Generated clip file too small / corrupted.")
+
+            shutil.copy2(video_file, out_mp4)
+            print(f"[LTX-2.5] Success on Token #{idx} -> {out_mp4.name}")
+            return out_mp4
+
+        except Exception as e:
+            err_msg = str(e).lower()
+            print(f"[Token #{idx} Error] {e}")
+            if any(k in err_msg for k in ("quota", "zerogpu", "429", "exceeded", "unauthorized", "401")):
+                exhausted_tokens.add(token)
+            time.sleep(3)
+
+    raise RuntimeError("All available Hugging Face tokens hit ZeroGPU quota or failed for this run.")
+
+
+def extract_last_frame(video_path: Path, frame_out: Path) -> str:
+    cmd = [
+        "ffmpeg", "-y",
+        "-sseof", "-0.12",
+        "-i", str(video_path),
+        "-frames:v", "1",
+        "-q:v", "2",
+        str(frame_out),
+    ]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return str(frame_out)
+
+
+def escape_drawtext(text: str) -> str:
+    return (
+        text.replace("\\", "\\\\")
+        .replace(":", "\\:")
+        .replace("'", "\\'")
+        .replace("%", "\\%")
+    )
+
+
+# --- ANTI-TEMPLATE FFMPEG POST-PROCESSING ---
+
+def assemble_final_short(
+    clip_paths: list[Path],
+    labels: list[str],
+    voiceover_text: str,
+    final_output: Path,
+    seed: int,
+) -> tuple[Path, int]:
+    """Trims AI edge flicker, crossfades audio, strips metadata, randomizes CRF (20-22) & label position."""
+    rng = random.Random(seed)
+    crf_val = rng.randint(20, 22)
+    sat_val = round(rng.uniform(0.98, 1.07), 2)
+    sharp_val = round(rng.uniform(0.60, 0.85), 2)
+    bgm_vol = round(rng.uniform(0.12, 0.17), 2)
+    sfx_vol = round(rng.uniform(0.50, 0.65), 2)
+
+    trimmed_clips = []
+    for i, clip in enumerate(clip_paths):
+        trimmed = WORK_DIR / f"trim_{i}_{rng.randint(100, 999)}.mp4"
+        cmd = [
+            "ffmpeg", "-y",
+            "-ss", "0.15",
+            "-i", str(clip),
+            "-t", "4.70",
+            "-vf", f"fps=24,scale=1080:1920:flags=lanczos,unsharp=5:5:{sharp_val}:3:3:0.35,eq=saturation={sat_val}",
+            "-af", "aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo",
+            "-c:v", "libx264", "-preset", "medium", "-crf", str(crf_val), "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k",
+            str(trimmed),
+        ]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        trimmed_clips.append(trimmed)
+
+    stitched = WORK_DIR / f"stitch_{rng.randint(1000, 9999)}.mp4"
+    filter_complex = (
+        "[0:v][1:v][2:v]concat=n=3:v=1:a=0[vout];"
+        "[0:a][1:a]acrossfade=d=0.15:c1=tri:c2=tri[a01];"
+        "[a01][2:a]acrossfade=d=0.15:c1=tri:c2=tri[aout]"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-i", str(trimmed_clips[0]),
+            "-i", str(trimmed_clips[1]),
+            "-i", str(trimmed_clips[2]),
+            "-filter_complex", filter_complex,
+            "-map", "[vout]", "-map", "[aout]",
+            "-c:v", "libx264", "-preset", "medium", "-crf", str(crf_val), "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "160k",
+            str(stitched),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+    bgm_wav = generate_cartoon_bgm(str(WORK_DIR / "bgm.wav"), duration_sec=15.0, seed=seed)
+    sfx_wav = generate_transition_sfx(str(WORK_DIR / "sfx.wav"), sfx_type=rng.choice(["pop", "boing", "whoosh"]))
+    vo_mp3 = generate_english_voiceover(voiceover_text, str(WORK_DIR / "vo.mp3"))
+
+    # Slight random text position & font size for learning concepts (Concepts 4, 5, 6)
+    vf_filters = []
+    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    for idx, lbl in enumerate(labels):
+        clean_lbl = (lbl or "").strip()
+        if clean_lbl and os.path.exists(font_path):
+            start_t = round(idx * 4.6 + rng.uniform(0.5, 0.75), 2)
+            end_t = round(start_t + rng.uniform(2.5, 2.9), 2)
+            safe_txt = escape_drawtext(clean_lbl)
+            y_ratio = round(rng.uniform(0.13, 0.20), 3)
+            x_offset = rng.randint(-28, 28)
+            font_sz = rng.randint(108, 122)
+            vf_filters.append(
+                f"drawtext=fontfile={font_path}:text='{safe_txt}':"
+                f"fontcolor=yellow:borderw=8:bordercolor=black:fontsize={font_sz}:"
+                f"x=(w-text_w)/2+{x_offset}:y=h*{y_ratio}:enable='between(t,{start_t},{end_t})'"
+            )
+
+    inputs = ["-i", str(stitched), "-i", bgm_wav, "-i", sfx_wav]
+    if vo_mp3:
+        inputs.extend(["-i", vo_mp3])
+        audio_mix = (
+            f"[0:a]volume=1.0[orig];"
+            f"[1:a]volume={bgm_vol}[bgm];"
+            f"[2:a]adelay=4550|4550,volume={sfx_vol}[sfx1];"
+            f"[3:a]adelay=700|700,volume=1.25[vo];"
+            "[orig][bgm][sfx1][vo]amix=inputs=4:duration=first:dropout_transition=2[final_a]"
+        )
+    else:
+        audio_mix = (
+            f"[0:a]volume=1.05[orig];"
+            f"[1:a]volume={bgm_vol}[bgm];"
+            f"[2:a]adelay=4550|4550,volume={sfx_vol}[sfx1];"
+            "[orig][bgm][sfx1]amix=inputs=3:duration=first:dropout_transition=2[final_a]"
+        )
+
+    if vf_filters:
+        v_chain = "[0:v]" + ",".join(vf_filters) + "[final_v];"
+        filter_str = v_chain + audio_mix
+        map_v = "[final_v]"
+    else:
+        filter_str = audio_mix
+        map_v = "0:v"
+
+    cmd_final = [
+        "ffmpeg", "-y", *inputs,
+        "-filter_complex", filter_str,
+        "-map", map_v, "-map", "[final_a]",
+        "-map_metadata", "-1",
+        "-movflags", "+faststart",
+        "-c:v", "libx264", "-preset", "medium", "-crf", str(crf_val), "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest",
+        str(final_output),
+    ]
+    subprocess.run(cmd_final, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return final_output, crf_val
+
+
+# --- YOUTUBE UPLOAD ---
+
+def upload_to_youtube(
+    video_path: Path,
+    title: str,
+    description: str,
+    tags: list[str],
+    publish_at_utc: str,
+) -> str:
+    youtube = get_youtube_client()
+    body = {
+        "snippet": {
+            "title": title[:95],
+            "description": description,
+            "tags": tags,
+            "categoryId": "1",  # Film & Animation
+            "defaultLanguage": "en",
+            "defaultAudioLanguage": "en",
+        },
+        "status": {
+            "privacyStatus": "private",
+            "publishAt": publish_at_utc,
+            "selfDeclaredMadeForKids": False,  # Strictly 'No, not made for kids'
+        },
+    }
+
+    media = MediaFileUpload(str(video_path), mimetype="video/mp4", chunksize=-1, resumable=True)
+    request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+
+    response = None
+    while response is None:
+        _, response = request.next_chunk()
+
+    return response["id"]
+
+
+def main():
+    event_name = os.environ.get("EVENT_NAME", "workflow_dispatch").strip()
+    schedule_cron = os.environ.get("SCHEDULE_CRON", "").strip()
+    manual_slot_env = os.environ.get("SLOT_INDEX", "").strip()
+    daily_mode = os.environ.get("DAILY_MODE", DEFAULT_DAILY_MODE).strip() or DEFAULT_DAILY_MODE
+
+    try:
+        channel_seed = int(os.environ.get("CHANNEL_SEED", str(DEFAULT_CHANNEL_SEED)).strip())
+    except ValueError:
+        channel_seed = DEFAULT_CHANNEL_SEED
+
+    is_manual = (event_name == "workflow_dispatch")
+    has_explicit_slot = manual_slot_env.isdigit() and 0 <= int(manual_slot_env) <= 4
+    now_ist = datetime.datetime.now(IST_TZ)
+    cycle_date = get_cycle_date(now_ist)
+    slot_idx = resolve_slot_index(event_name, schedule_cron, manual_slot_env, now_ist)
+
+    is_off_day, off_weekday, active_slots = get_daily_plan(cycle_date, channel_seed, daily_mode)
+    print(
+        f"[Anti-Bot] Event={event_name} | Mode={daily_mode} | Seed={channel_seed} | "
+        f"Cycle={cycle_date.isoformat()} ({WEEKDAY_NAMES[cycle_date.weekday()]}) | "
+        f"Weekly Off-Day={WEEKDAY_NAMES[off_weekday]} | Active Slots={active_slots} | Current Slot={slot_idx}"
+    )
+
+    history = load_history()
+
+    # Scheduled runs enforce Mon-Fri random off-day, 3/4/5 random slot selection & anti-duplicate guard
+    if not is_manual:
+        if is_off_day:
+            print(f"[Anti-Bot SKIP] Today ({WEEKDAY_NAMES[cycle_date.weekday()]}) is this week's random off-day. Zero uploads.")
+            return
+        if slot_idx not in active_slots:
+            print(f"[Anti-Bot SKIP] Slot {slot_idx} is not selected in today's {len(active_slots)}-video random slot pattern {active_slots}.")
+            return
+        already_done = any(
+            h.get("cycle_date") == cycle_date.isoformat() and h.get("slot_index") == slot_idx
+            for h in history
+        )
+        if already_done:
+            print(f"[Anti-Bot SKIP] Slot {slot_idx} for cycle {cycle_date.isoformat()} already uploaded.")
+            return
+
+        # Random human-like start jitter (15 to 75 seconds)
+        jitter_sec = random.randint(15, 75)
+        print(f"[Anti-Bot Jitter] Sleeping {jitter_sec}s before starting...")
+        time.sleep(jitter_sec)
+    else:
+        print("[Manual Run] Bypassing off-day, slot limits, and start jitter.")
+
+    # Auto-post creator engagement comments for any previously scheduled videos that are now public
+    post_pending_comments(history)
+
+    if WORK_DIR.exists():
+        shutil.rmtree(WORK_DIR)
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+
+    tokens = load_hf_tokens()
+    exhausted_tokens: set[str] = set()
+
+    concept = pick_concept(history)
+    print(f"[Director] Selected Concept: {concept['name']} | Slot #{slot_idx}")
+
+    plan = generate_story_plan(concept, history)
+    char_anchor = plan["character_anchor"]
+    scenes = plan["scenes"]
+
+    # Sanitize metadata so Made for Kids stays False and #Shorts is present
+    clean_title = sanitize_text_for_mfk_no(plan.get("title", "Cute 3D Animation #Shorts"))
+    clean_desc = sanitize_text_for_mfk_no(plan.get("description", ""))
+    if "#shorts" not in clean_desc.lower():
+        clean_desc = f"{clean_desc}\n#3danimation #cuteanimals #funnycartoon #Shorts".strip()
+    clean_tags = sanitize_tags(plan.get("tags"), concept["id"])
+    pin_comment = (plan.get("pin_comment") or "Which part made you laugh the most?").strip()
+
+    clip_paths: list[Path] = []
+    labels: list[str] = []
+    prev_frame: str | None = None
+
+    for idx, scene in enumerate(scenes[:3], start=1):
+        combined_prompt = f"{char_anchor}. {scene['visual_prompt']}"
+        clip_file = WORK_DIR / f"scene_{idx}_{random.randint(100, 999)}.mp4"
+        generate_scene_with_rotation(
+            prompt=combined_prompt,
+            init_image_path=prev_frame,
+            out_mp4=clip_file,
+            tokens=tokens,
+            exhausted_tokens=exhausted_tokens,
+        )
+        clip_paths.append(clip_file)
+        labels.append(scene.get("pop_label", "") if concept["has_labels"] else "")
+
+        if idx < 3:
+            prev_frame = extract_last_frame(clip_file, WORK_DIR / f"last_frame_{idx}.png")
+
+    unique_filename = make_unique_filename(plan.get("file_slug", ""), concept["id"])
+    final_short = WORK_DIR / unique_filename
+    render_seed = random.randint(1, 9999999)
+
+    final_short, crf_used = assemble_final_short(
+        clip_paths=clip_paths,
+        labels=labels,
+        voiceover_text=plan.get("voiceover_text", "") if concept["has_labels"] else "",
+        final_output=final_short,
+        seed=render_seed,
+    )
+
+    publish_utc, publish_ist, lead_minutes = compute_publish_at_utc(
+        slot_idx=slot_idx,
+        is_manual=is_manual,
+        has_explicit_slot=has_explicit_slot,
+    )
+    video_id = upload_to_youtube(
+        video_path=final_short,
+        title=clean_title,
+        description=clean_desc,
+        tags=clean_tags,
+        publish_at_utc=publish_utc,
+    )
+
+    history.append({
+        "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "cycle_date": cycle_date.isoformat(),
+        "slot_index": slot_idx,
+        "concept_id": concept["id"],
+        "file_name": unique_filename,
+        "crf": crf_used,
+        "title": clean_title,
+        "video_id": video_id,
+        "scheduled_utc": publish_utc,
+        "lead_minutes": lead_minutes,
+        "pin_comment": pin_comment,
+        "comment_posted": False,
+        "comment_attempts": 0,
+    })
+    save_history(history)
+
+    print("\n================ UPLOAD & ANTI-BOT SUMMARY ================")
+    print(f"Video URL      : https://youtube.com/shorts/{video_id}")
+    print(f"Unique File    : {unique_filename} (CRF={crf_used}, metadata stripped, faststart)")
+    print(f"Title          : {clean_title}")
+    print(f"Tags           : {', '.join(clean_tags)}")
+    print(f"Scheduled IST  : {publish_ist.strftime('%Y-%m-%d %I:%M %p IST')} ({publish_utc})")
+    print(f"Processing Gap : {lead_minutes} min before publish")
+    print(f"Made for Kids  : No (selfDeclaredMadeForKids=False)")
+    print(f"Pin Comment    : {pin_comment}")
+    print("Note: Comment will auto-post via API after publish; open YouTube app to tap Pin.")
+    print("===========================================================\n")
+
+
+if __name__ == "__main__":
+    main()
