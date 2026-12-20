@@ -1,0 +1,91 @@
+name: USA Kids 3D Shorts Auto-Pilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      slot_index:
+        description: "Manual Slot Index (0..4, leave empty for 65-112 min ahead)"
+        required: false
+        default: ""
+  schedule:
+    # 5 daily slots between 9:15 PM and 1:50 AM IST (~65-70 min apart)
+    - cron: "45 15 * * *"  # 9:15 PM IST  -> target publish ~11:10 PM IST
+    - cron: "55 16 * * *"  # 10:25 PM IST -> target publish ~12:12 AM IST
+    - cron: "5 18 * * *"   # 11:35 PM IST -> target publish ~1:18 AM IST
+    - cron: "10 19 * * *"  # 12:40 AM IST -> target publish ~2:22 AM IST
+    - cron: "20 20 * * *"  # 1:50 AM IST  -> target publish ~3:35 AM IST
+
+permissions:
+  contents: write
+
+concurrency:
+  group: usa-kids-shorts-bot
+  cancel-in-progress: false
+
+jobs:
+  build-and-schedule-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg and Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate and Schedule 3D Short (Anti-Bot Enabled)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          SLOT_INDEX: ${{ github.event.inputs.slot_index }}
+          DAILY_MODE: ${{ vars.DAILY_MODE || 'rotate345' }}
+          CHANNEL_SEED: ${{ vars.CHANNEL_SEED || '94721' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          HF_TOKENS: ${{ secrets.HF_TOKENS }}
+          HF_TOKEN_1: ${{ secrets.HF_TOKEN_1 }}
+          HF_TOKEN_2: ${{ secrets.HF_TOKEN_2 }}
+          HF_TOKEN_3: ${{ secrets.HF_TOKEN_3 }}
+          HF_TOKEN_4: ${{ secrets.HF_TOKEN_4 }}
+          HF_TOKEN_5: ${{ secrets.HF_TOKEN_5 }}
+          HF_TOKEN_6: ${{ secrets.HF_TOKEN_6 }}
+          HF_TOKEN_7: ${{ secrets.HF_TOKEN_7 }}
+          HF_TOKEN_8: ${{ secrets.HF_TOKEN_8 }}
+          HF_TOKEN_9: ${{ secrets.HF_TOKEN_9 }}
+          HF_TOKEN_10: ${{ secrets.HF_TOKEN_10 }}
+          HF_TOKEN_11: ${{ secrets.HF_TOKEN_11 }}
+          HF_TOKEN_12: ${{ secrets.HF_TOKEN_12 }}
+          HF_TOKEN_13: ${{ secrets.HF_TOKEN_13 }}
+          HF_TOKEN_14: ${{ secrets.HF_TOKEN_14 }}
+          HF_TOKEN_15: ${{ secrets.HF_TOKEN_15 }}
+          HF_TOKEN_16: ${{ secrets.HF_TOKEN_16 }}
+          HF_TOKEN_17: ${{ secrets.HF_TOKEN_17 }}
+          HF_TOKEN_18: ${{ secrets.HF_TOKEN_18 }}
+          HF_TOKEN_19: ${{ secrets.HF_TOKEN_19 }}
+          HF_TOKEN_20: ${{ secrets.HF_TOKEN_20 }}
+        run: python main.py
+
+      - name: Save Updated History
+        if: always()
+        run: |
+          if [ -f history.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add history.json
+            git diff --staged --quiet || (git commit -m "chore: update upload history" && git pull --rebase || true && git push)
+          fi
