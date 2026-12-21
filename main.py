@@ -72,63 +72,79 @@ IST_PUBLISH_TARGETS = [
 
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-# 8 USA Kids & Family 3D Animation Concepts with smart default YouTube categories
+# 8 USA Kids & Family 3D Animation Concepts with dynamic scene ranges (each scene ~4.7s)
 CONCEPTS = [
     {
         "id": "animal_slapstick",
         "name": "3D Animal Slapstick & Spicy/Sour Reaction",
         "has_labels": False,
+        "min_scenes": 3,
+        "max_scenes": 4,
         "default_category_id": "23",  # Comedy
-        "style_guide": "Wordless Pixar-style 3D animal comedy (cute chubby green frog, otter, or kitten). Simple slapstick reaction like eating a bright red chili or sour lemon, cartoonish steam from ears, bouncy jump. NO text on screen.",
+        "style_guide": "Wordless Pixar-style 3D animal comedy (cute chubby green frog, otter, or kitten). Simple slapstick reaction like eating a bright red chili or sour lemon, cartoonish steam from ears, bouncy jump, and a funny cool-down ending. NO text on screen.",
     },
     {
         "id": "fruit_dino_asmr",
         "name": "Fruit-Dino & Plush Creature ASMR",
         "has_labels": False,
+        "min_scenes": 3,
+        "max_scenes": 5,
         "default_category_id": "1",   # Film & Animation
-        "style_guide": "Adorable hybrid fruit-animal plush 3D creature (strawberry baby dino or watermelon hippo) discovering and happily munching giant glossy jelly fruit in a sunny colorful forest. Crisp crunching sounds. NO text on screen.",
+        "style_guide": "Adorable hybrid fruit-animal plush 3D creature (strawberry baby dino or watermelon hippo) discovering, sniffing, and happily munching giant glossy jelly fruit in a sunny colorful forest until full and happy. Crisp crunching sounds. NO text on screen.",
     },
     {
         "id": "animal_food_race",
         "name": "Animal Food Race & Funny Sharing Twist",
         "has_labels": False,
+        "min_scenes": 4,
+        "max_scenes": 6,
         "default_category_id": "15",  # Pets & Animals
-        "style_guide": "Two cute 3D animals (puppy and kitten, or duckling and bunny) racing toward a giant cupcake or ice cream cone, clumsy funny tumble with frosting on nose, then happily sharing. NO text on screen.",
+        "style_guide": "Two cute 3D animals (puppy and kitten, or duckling and bunny) spotting a giant cupcake or ice cream cone, racing toward it, a clumsy funny tumble with frosting on nose, and a complete heartwarming ending where they happily share it. NO text on screen.",
     },
     {
         "id": "colors_surprise_box",
         "name": "Colors & Magic Surprise Box Loop",
         "has_labels": True,
+        "min_scenes": 3,
+        "max_scenes": 5,
         "default_category_id": "27",  # Education
-        "style_guide": "Bright 3D toy world where a cute mascot opens colorful surprise boxes or gumball machine revealing glowing RED, BLUE, and YELLOW bouncy balls. Include 1-word pop-up labels per scene (e.g., RED!, BLUE!, YELLOW!) and short cheerful English voiceover.",
+        "style_guide": "Bright 3D toy world where a cute mascot opens colorful surprise boxes or gumball machine revealing glowing RED, BLUE, YELLOW, and GREEN bouncy toys one by one with a joyful finale. Include 1-word pop-up labels per scene (e.g., RED!, BLUE!, YELLOW!) and short cheerful English voiceover.",
     },
     {
         "id": "counting_tiny_giant",
         "name": "1-2-3 Counting & Tiny vs Giant",
         "has_labels": True,
+        "min_scenes": 3,
+        "max_scenes": 5,
         "default_category_id": "27",  # Education
-        "style_guide": "Cute 3D counting or size comparison (1, 2, 3 bouncing ducklings or a tiny mouse carrying a giant cheese wedge). Include short 1-2 word labels per scene (e.g., ONE!, TWO!, THREE! or TINY!, GIANT!) and cheerful English voiceover.",
+        "style_guide": "Cute 3D counting or size comparison (counting bouncing ducklings 1-2-3-4 or a tiny mouse carrying a giant cheese wedge all the way home). Include short 1-2 word labels per scene (e.g., ONE!, TWO!, THREE! or TINY!, GIANT!) and cheerful English voiceover.",
     },
     {
         "id": "animal_sounds_guess",
         "name": "Animal Sounds Guessing Game",
         "has_labels": True,
+        "min_scenes": 4,
+        "max_scenes": 6,
         "default_category_id": "27",  # Education
-        "style_guide": "Playful 3D hide-and-seek where cute ears peek behind colorful bushes making animal sounds before jumping out happily. Include short labels per scene (e.g., WHO IS IT?, MOO!, COW!) and cheerful English voiceover.",
+        "style_guide": "Playful 3D hide-and-seek where cute ears peek behind colorful bushes making animal sounds before jumping out happily, giving enough beats for the full reveal and celebration. Include short labels per scene (e.g., WHO IS IT?, MOO!, COW!) and cheerful English voiceover.",
     },
     {
         "id": "toy_farm_rescue",
         "name": "3D Toy Farm & Mini Vehicle Rescue",
         "has_labels": False,
+        "min_scenes": 4,
+        "max_scenes": 6,
         "default_category_id": "1",   # Film & Animation
-        "style_guide": "Bright 3D miniature toy world where a cute smiling red mini tractor or fire truck helps a baby duckling out of a muddy puddle onto green grass. Horn honks and happy bounce. NO text on screen.",
+        "style_guide": "Bright 3D miniature toy world where a baby duckling gets stuck in a muddy puddle, a cute smiling red mini tractor or fire truck rushes in, gently pulls the duckling out onto green grass, and they celebrate with happy bounces and horn honks. NO text on screen.",
     },
     {
         "id": "cozy_magic_loop",
         "name": "Cozy Magic Tricks & Bouncy Loop",
         "has_labels": False,
+        "min_scenes": 3,
+        "max_scenes": 4,
         "default_category_id": "24",  # Entertainment
-        "style_guide": "Cute 3D bunny or bear wearing a tiny magician hat waves a star wand and accidentally turns a carrot into giant floating bouncy marshmallows and bubbles. Seamless loop feeling. NO text on screen.",
+        "style_guide": "Cute 3D bunny or bear wearing a tiny magician hat waves a star wand, accidentally turns a carrot into giant floating bouncy marshmallows and bubbles, and catches one happily. Seamless loop feeling. NO text on screen.",
     },
 ]
 
@@ -458,28 +474,33 @@ def post_pending_comments(history: list[dict]) -> None:
         save_history(history)
 
 
-# --- GEMINI STORY DIRECTOR & UNIQUE METADATA (With 503 Auto-Retry) ---
+# --- GEMINI STORY DIRECTOR & UNIQUE METADATA (Dynamic Story-Driven Scene Count) ---
 
 def generate_story_plan(concept: dict, history: list[dict]) -> dict:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     recent_titles = [h.get("title", "") for h in history[-20:]]
     default_cat = concept.get("default_category_id", "1")
+    min_s = concept.get("min_scenes", 3)
+    max_s = concept.get("max_scenes", 6)
 
     prompt = f"""
-You are a senior 3D animation director creating a viral 15-second vertical YouTube Short for a USA kids & family audience.
+You are a senior 3D animation director creating a viral vertical YouTube Short for a USA kids & family audience.
 
 Selected Concept: {concept['name']}
 Creative Direction: {concept['style_guide']}
 Labels Allowed: {concept['has_labels']}
+Allowed Scene Range: Choose between {min_s} and {max_s} sequential 5-second scenes (~{min_s * 5}s to ~{max_s * 5}s total).
 Suggested Category ID: "{default_cat}" ({YOUTUBE_CATEGORIES.get(default_cat, 'Film & Animation')})
 Avoid repeating these recent topics: {recent_titles}
 
-STRICT ANTI-GLITCH & QUALITY RULES:
-1. Create exactly 3 sequential 5-second scenes (Hook -> Funny Twist -> Climax/Loop).
-2. Keep the EXACT SAME character description and background across all 3 scenes so Last-Frame Chaining keeps the character consistent.
-3. Maximum 1 or 2 cute 3D characters. Keep physical action super simple (looking, hopping, eating, bouncing, opening box) — NO weapons, NO complex finger movements, NO crowds.
+STORY PACING & COMPLETE ENDING RULES:
+1. Decide the exact number of 5-second scenes (between {min_s} and {max_s}) required so the story plays out naturally and finishes with a COMPLETE, satisfying ending or punchline — NEVER cut off mid-action and NEVER pad needlessly.
+   - Quick visual gags work best in 3–4 scenes (~14–19s).
+   - Mini-stories (races, rescues, hide-and-seek reveals, counting/color sequences) should use 4–6 scenes (~19–28s) so the Hook -> Build-up -> Funny Twist -> Climax -> Happy Ending all land cleanly.
+2. Keep the EXACT SAME character description and background across EVERY scene so Last-Frame Chaining keeps the character consistent.
+3. Maximum 1 or 2 cute 3D characters. Keep physical action super simple per 5-second beat (looking, hopping, eating, rolling, bouncing, opening box, pulling out) — NO weapons, NO complex finger movements, NO crowds.
 4. Never ask the video AI to render text inside the scene prompts.
-5. If Labels Allowed is true, provide a 1-2 word uppercase pop_label per scene (e.g., "RED!", "1-2-3!", "COW!") and a short 3-second cheerful English voiceover sentence. If Labels Allowed is false, set pop_label to "" for all scenes and voiceover_text to "".
+5. If Labels Allowed is true, provide a 1-2 word uppercase pop_label per scene (e.g., "RED!", "1-2-3!", "COW!") and a short cheerful English voiceover sentence. If Labels Allowed is false, set pop_label to "" for all scenes and voiceover_text to "".
 
 UNIQUE METADATA, CATEGORY & ANTI-BOT RULES:
 6. Write a UNIQUE, natural 2-line US English description (no robotic boilerplate or repeated template wording) ending with 4-5 relevant family animation hashtags including #Shorts (DO NOT use #nurseryrhymes, #babysongs, #toddlers, or #forkids so YouTube keeps 'Not Made for Kids' active).
@@ -493,7 +514,7 @@ UNIQUE METADATA, CATEGORY & ANTI-BOT RULES:
     - "24" = Entertainment (magic tricks, surprise visual loops)
     - "27" = Education (colors, counting 1-2-3, animal sounds learning)
 
-Return ONLY valid JSON matching this schema:
+Return ONLY valid JSON matching this schema (the "scenes" array MUST contain between {min_s} and {max_s} scene objects):
 {{
   "file_slug": "two_words",
   "category_id": "{default_cat}",
@@ -501,17 +522,17 @@ Return ONLY valid JSON matching this schema:
   "scenes": [
     {{
       "scene_number": 1,
-      "visual_prompt": "Detailed 5-second camera shot + single simple action + sound effects description",
+      "visual_prompt": "Detailed 5-second opening hook + single simple action + sound effects description",
       "pop_label": ""
     }},
     {{
       "scene_number": 2,
-      "visual_prompt": "Continuation from last frame + funny twist action + sound effects description",
+      "visual_prompt": "Continuation from last frame + build-up or twist + sound effects description",
       "pop_label": ""
     }},
     {{
       "scene_number": 3,
-      "visual_prompt": "Continuation from last frame + cute climax reaction + sound effects description",
+      "visual_prompt": "Continuation from last frame + climax or next beat + sound effects description",
       "pop_label": ""
     }}
   ],
@@ -674,7 +695,7 @@ def escape_drawtext(text: str) -> str:
     )
 
 
-# --- ANTI-TEMPLATE FFMPEG POST-PROCESSING ---
+# --- ANTI-TEMPLATE DYNAMIC FFMPEG POST-PROCESSING (Supports 3 to 6+ Scenes) ---
 
 def assemble_final_short(
     clip_paths: list[Path],
@@ -682,8 +703,12 @@ def assemble_final_short(
     voiceover_text: str,
     final_output: Path,
     seed: int,
-) -> tuple[Path, int]:
-    """Trims AI edge flicker, crossfades audio, strips metadata, randomizes CRF (20-22) & label position."""
+) -> tuple[Path, int, float]:
+    """Dynamically stitches N clips, trims edge flicker, scales BGM, strips metadata, randomizes CRF."""
+    n_clips = len(clip_paths)
+    if n_clips == 0:
+        raise RuntimeError("No clips generated to assemble.")
+
     rng = random.Random(seed)
     crf_val = rng.randint(20, 22)
     sat_val = round(rng.uniform(0.98, 1.07), 2)
@@ -709,29 +734,34 @@ def assemble_final_short(
         trimmed_clips.append(trimmed)
 
     stitched = WORK_DIR / f"stitch_{rng.randint(1000, 9999)}.mp4"
-    filter_complex = (
-        "[0:v][1:v][2:v]concat=n=3:v=1:a=0[vout];"
-        "[0:a][1:a]acrossfade=d=0.15:c1=tri:c2=tri[a01];"
-        "[a01][2:a]acrossfade=d=0.15:c1=tri:c2=tri[aout]"
-    )
-    subprocess.run(
-        [
-            "ffmpeg", "-y",
-            "-i", str(trimmed_clips[0]),
-            "-i", str(trimmed_clips[1]),
-            "-i", str(trimmed_clips[2]),
+    if n_clips == 1:
+        shutil.copy2(trimmed_clips[0], stitched)
+    else:
+        v_inputs = "".join(f"[{i}:v]" for i in range(n_clips))
+        filter_parts = [f"{v_inputs}concat=n={n_clips}:v=1:a=0[vout]"]
+        prev_a = "[0:a]"
+        for i in range(1, n_clips):
+            out_a = "[aout]" if i == n_clips - 1 else f"[a0{i}]"
+            filter_parts.append(f"{prev_a}[{i}:a]acrossfade=d=0.15:c1=tri:c2=tri{out_a}")
+            prev_a = out_a
+        filter_complex = ";".join(filter_parts)
+
+        stitch_cmd = ["ffmpeg", "-y"]
+        for tc in trimmed_clips:
+            stitch_cmd.extend(["-i", str(tc)])
+        stitch_cmd.extend([
             "-filter_complex", filter_complex,
             "-map", "[vout]", "-map", "[aout]",
             "-c:v", "libx264", "-preset", "medium", "-crf", str(crf_val), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k",
             str(stitched),
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+        ])
+        subprocess.run(stitch_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    bgm_wav = generate_cartoon_bgm(str(WORK_DIR / "bgm.wav"), duration_sec=15.0, seed=seed)
+    approx_duration = round(n_clips * 4.70 - max(0, n_clips - 1) * 0.15, 1)
+    bgm_duration = round(n_clips * 4.70 + 2.5, 1)
+
+    bgm_wav = generate_cartoon_bgm(str(WORK_DIR / "bgm.wav"), duration_sec=bgm_duration, seed=seed)
     sfx_wav = generate_transition_sfx(str(WORK_DIR / "sfx.wav"), sfx_type=rng.choice(["pop", "boing", "whoosh"]))
     vo_mp3 = generate_english_voiceover(voiceover_text, str(WORK_DIR / "vo.mp3"))
 
@@ -741,7 +771,7 @@ def assemble_final_short(
     for idx, lbl in enumerate(labels):
         clean_lbl = (lbl or "").strip()
         if clean_lbl and os.path.exists(font_path):
-            start_t = round(idx * 4.6 + rng.uniform(0.5, 0.75), 2)
+            start_t = round(idx * 4.65 + rng.uniform(0.45, 0.70), 2)
             end_t = round(start_t + rng.uniform(2.5, 2.9), 2)
             safe_txt = escape_drawtext(clean_lbl)
             y_ratio = round(rng.uniform(0.13, 0.20), 3)
@@ -753,13 +783,16 @@ def assemble_final_short(
                 f"x=(w-text_w)/2+{x_offset}:y=h*{y_ratio}:enable='between(t,{start_t},{end_t})'"
             )
 
+    # Place transition SFX right on the main twist beat (scene 1->2 for short, midpoint for longer)
+    sfx_delay_ms = 4550 if n_clips <= 3 else int((n_clips // 2) * 4550)
+
     inputs = ["-i", str(stitched), "-i", bgm_wav, "-i", sfx_wav]
     if vo_mp3:
         inputs.extend(["-i", vo_mp3])
         audio_mix = (
             f"[0:a]volume=1.0[orig];"
             f"[1:a]volume={bgm_vol}[bgm];"
-            f"[2:a]adelay=4550|4550,volume={sfx_vol}[sfx1];"
+            f"[2:a]adelay={sfx_delay_ms}|{sfx_delay_ms},volume={sfx_vol}[sfx1];"
             f"[3:a]adelay=700|700,volume=1.25[vo];"
             "[orig][bgm][sfx1][vo]amix=inputs=4:duration=first:dropout_transition=2[final_a]"
         )
@@ -767,7 +800,7 @@ def assemble_final_short(
         audio_mix = (
             f"[0:a]volume=1.05[orig];"
             f"[1:a]volume={bgm_vol}[bgm];"
-            f"[2:a]adelay=4550|4550,volume={sfx_vol}[sfx1];"
+            f"[2:a]adelay={sfx_delay_ms}|{sfx_delay_ms},volume={sfx_vol}[sfx1];"
             "[orig][bgm][sfx1]amix=inputs=3:duration=first:dropout_transition=2[final_a]"
         )
 
@@ -790,7 +823,7 @@ def assemble_final_short(
         str(final_output),
     ]
     subprocess.run(cmd_final, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return final_output, crf_val
+    return final_output, crf_val, approx_duration
 
 
 # --- YOUTUBE UPLOAD ---
@@ -903,7 +936,12 @@ def main():
 
     plan = generate_story_plan(concept, history)
     char_anchor = plan["character_anchor"]
-    scenes = plan["scenes"]
+    max_allowed = min(concept.get("max_scenes", 6), 6)
+    scenes_to_render = (plan.get("scenes") or [])[:max_allowed]
+    if not scenes_to_render:
+        raise RuntimeError("Gemini returned an empty scenes list.")
+
+    print(f"[Director] Story Length Decided: {len(scenes_to_render)} scenes (~{round(len(scenes_to_render) * 4.7, 1)}s)")
     category_id, category_name = resolve_category_id(plan.get("category_id"), concept)
 
     # Sanitize metadata so Made for Kids stays False and #Shorts is present
@@ -918,7 +956,7 @@ def main():
     labels: list[str] = []
     prev_frame: str | None = None
 
-    for idx, scene in enumerate(scenes[:3], start=1):
+    for idx, scene in enumerate(scenes_to_render, start=1):
         combined_prompt = f"{char_anchor}. {scene['visual_prompt']}"
         clip_file = WORK_DIR / f"scene_{idx}_{random.randint(100, 999)}.mp4"
         generate_scene_with_rotation(
@@ -931,14 +969,14 @@ def main():
         clip_paths.append(clip_file)
         labels.append(scene.get("pop_label", "") if concept["has_labels"] else "")
 
-        if idx < 3:
+        if idx < len(scenes_to_render):
             prev_frame = extract_last_frame(clip_file, WORK_DIR / f"last_frame_{idx}.png")
 
     unique_filename = make_unique_filename(plan.get("file_slug", ""), concept["id"])
     final_short = WORK_DIR / unique_filename
     render_seed = random.randint(1, 9999999)
 
-    final_short, crf_used = assemble_final_short(
+    final_short, crf_used, approx_duration = assemble_final_short(
         clip_paths=clip_paths,
         labels=labels,
         voiceover_text=plan.get("voiceover_text", "") if concept["has_labels"] else "",
@@ -965,6 +1003,8 @@ def main():
         "cycle_date": cycle_date.isoformat(),
         "slot_index": slot_idx,
         "concept_id": concept["id"],
+        "scene_count": len(clip_paths),
+        "approx_duration_sec": approx_duration,
         "category_id": category_id,
         "category_name": category_name,
         "file_name": unique_filename,
@@ -981,6 +1021,7 @@ def main():
 
     print("\n================ UPLOAD & ANTI-BOT SUMMARY ================")
     print(f"Video URL      : https://youtube.com/shorts/{video_id}")
+    print(f"Scenes & Length: {len(clip_paths)} scenes (~{approx_duration}s)")
     print(f"Unique File    : {unique_filename} (CRF={crf_used}, metadata stripped, faststart)")
     print(f"Title          : {clean_title}")
     print(f"Category       : {category_name} (ID={category_id})")
