@@ -70,5 +70,24 @@
     "pin_comment": "Who was cheering for the little duckling to get free? 🐥",
     "comment_posted": false,
     "comment_attempts": 0
+  },
+  {
+    "timestamp_utc": "2026-12-21T21:05:53.354086+00:00",
+    "cycle_date": "2026-12-21",
+    "slot_index": 4,
+    "concept_id": "weather_puddle_comedy",
+    "scene_count": 4,
+    "approx_duration_sec": 17.8,
+    "category_id": "15",
+    "category_name": "Pets & Animals",
+    "file_name": "grumpy_raincloud_dec22_1118.mp4",
+    "crf": 19,
+    "title": "Grumpy Cat Can't Escape The Rain! 🌧️ #Shorts",
+    "video_id": "iwRzADoKOdE",
+    "scheduled_utc": "2026-12-21T22:09:00Z",
+    "lead_minutes": 63,
+    "pin_comment": "Would you share your umbrella with this grumpy little guy? ☔",
+    "comment_posted": false,
+    "comment_attempts": 0
   }
 ]
