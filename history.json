@@ -13,5 +13,24 @@
     "pin_comment": "Would you dare to eat that super spicy pepper? 🌶️",
     "comment_posted": false,
     "comment_attempts": 0
+  },
+  {
+    "timestamp_utc": "2026-12-21T17:34:33.490421+00:00",
+    "cycle_date": "2026-12-21",
+    "slot_index": 1,
+    "concept_id": "cozy_magic_loop",
+    "scene_count": 3,
+    "approx_duration_sec": 13.0,
+    "category_id": "24",
+    "category_name": "Entertainment",
+    "file_name": "bunny_magic_dec21_9432.mp4",
+    "crf": 20,
+    "title": "Bunny's Magic Wand Backfired! 🪄 #Shorts",
+    "video_id": "7EsNFpt4o8o",
+    "scheduled_utc": "2026-12-21T18:49:00Z",
+    "lead_minutes": 74,
+    "pin_comment": "Would you hug that giant marshmallow or eat it first? 🐰",
+    "comment_posted": false,
+    "comment_attempts": 0
   }
 ]
