@@ -30,6 +30,15 @@ HISTORY_FILE = "history.json"
 WORK_DIR = Path("build_tmp")
 IST_TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
+# Valid USA YouTube Video Category IDs for dynamic selection
+YOUTUBE_CATEGORIES = {
+    "1": "Film & Animation",
+    "15": "Pets & Animals",
+    "23": "Comedy",
+    "24": "Entertainment",
+    "27": "Education",
+}
+
 # --- ANTI-BOT DEFAULTS (Override via GitHub Variables/Secrets) ---
 DEFAULT_DAILY_MODE = "rotate345"  # Options: "ramp1", "ramp2", "rotate345"
 DEFAULT_CHANNEL_SEED = 94721      # Unique number for this channel only
@@ -63,54 +72,62 @@ IST_PUBLISH_TARGETS = [
 
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-# 8 USA Kids & Family 3D Animation Concepts
+# 8 USA Kids & Family 3D Animation Concepts with smart default YouTube categories
 CONCEPTS = [
     {
         "id": "animal_slapstick",
         "name": "3D Animal Slapstick & Spicy/Sour Reaction",
         "has_labels": False,
+        "default_category_id": "23",  # Comedy
         "style_guide": "Wordless Pixar-style 3D animal comedy (cute chubby green frog, otter, or kitten). Simple slapstick reaction like eating a bright red chili or sour lemon, cartoonish steam from ears, bouncy jump. NO text on screen.",
     },
     {
         "id": "fruit_dino_asmr",
         "name": "Fruit-Dino & Plush Creature ASMR",
         "has_labels": False,
+        "default_category_id": "1",   # Film & Animation
         "style_guide": "Adorable hybrid fruit-animal plush 3D creature (strawberry baby dino or watermelon hippo) discovering and happily munching giant glossy jelly fruit in a sunny colorful forest. Crisp crunching sounds. NO text on screen.",
     },
     {
         "id": "animal_food_race",
         "name": "Animal Food Race & Funny Sharing Twist",
         "has_labels": False,
+        "default_category_id": "15",  # Pets & Animals
         "style_guide": "Two cute 3D animals (puppy and kitten, or duckling and bunny) racing toward a giant cupcake or ice cream cone, clumsy funny tumble with frosting on nose, then happily sharing. NO text on screen.",
     },
     {
         "id": "colors_surprise_box",
         "name": "Colors & Magic Surprise Box Loop",
         "has_labels": True,
+        "default_category_id": "27",  # Education
         "style_guide": "Bright 3D toy world where a cute mascot opens colorful surprise boxes or gumball machine revealing glowing RED, BLUE, and YELLOW bouncy balls. Include 1-word pop-up labels per scene (e.g., RED!, BLUE!, YELLOW!) and short cheerful English voiceover.",
     },
     {
         "id": "counting_tiny_giant",
         "name": "1-2-3 Counting & Tiny vs Giant",
         "has_labels": True,
+        "default_category_id": "27",  # Education
         "style_guide": "Cute 3D counting or size comparison (1, 2, 3 bouncing ducklings or a tiny mouse carrying a giant cheese wedge). Include short 1-2 word labels per scene (e.g., ONE!, TWO!, THREE! or TINY!, GIANT!) and cheerful English voiceover.",
     },
     {
         "id": "animal_sounds_guess",
         "name": "Animal Sounds Guessing Game",
         "has_labels": True,
+        "default_category_id": "27",  # Education
         "style_guide": "Playful 3D hide-and-seek where cute ears peek behind colorful bushes making animal sounds before jumping out happily. Include short labels per scene (e.g., WHO IS IT?, MOO!, COW!) and cheerful English voiceover.",
     },
     {
         "id": "toy_farm_rescue",
         "name": "3D Toy Farm & Mini Vehicle Rescue",
         "has_labels": False,
+        "default_category_id": "1",   # Film & Animation
         "style_guide": "Bright 3D miniature toy world where a cute smiling red mini tractor or fire truck helps a baby duckling out of a muddy puddle onto green grass. Horn honks and happy bounce. NO text on screen.",
     },
     {
         "id": "cozy_magic_loop",
         "name": "Cozy Magic Tricks & Bouncy Loop",
         "has_labels": False,
+        "default_category_id": "24",  # Entertainment
         "style_guide": "Cute 3D bunny or bear wearing a tiny magician hat waves a star wand and accidentally turns a carrot into giant floating bouncy marshmallows and bubbles. Seamless loop feeling. NO text on screen.",
     },
 ]
@@ -321,6 +338,15 @@ def pick_concept(history: list[dict]) -> dict:
     return candidates[len(history) % len(candidates)]
 
 
+def resolve_category_id(raw_category_id, concept: dict) -> tuple[str, str]:
+    """Validates Gemini-chosen YouTube category ID, falling back to the concept's default category."""
+    cand = str(raw_category_id or "").strip()
+    if cand in YOUTUBE_CATEGORIES:
+        return cand, YOUTUBE_CATEGORIES[cand]
+    default_id = concept.get("default_category_id", "1")
+    return default_id, YOUTUBE_CATEGORIES.get(default_id, "Film & Animation")
+
+
 def sanitize_text_for_mfk_no(text: str) -> str:
     """Removes hashtag triggers that might cause YouTube to reclassify the video as Made for Kids."""
     cleaned = text or ""
@@ -437,6 +463,7 @@ def post_pending_comments(history: list[dict]) -> None:
 def generate_story_plan(concept: dict, history: list[dict]) -> dict:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     recent_titles = [h.get("title", "") for h in history[-20:]]
+    default_cat = concept.get("default_category_id", "1")
 
     prompt = f"""
 You are a senior 3D animation director creating a viral 15-second vertical YouTube Short for a USA kids & family audience.
@@ -444,6 +471,7 @@ You are a senior 3D animation director creating a viral 15-second vertical YouTu
 Selected Concept: {concept['name']}
 Creative Direction: {concept['style_guide']}
 Labels Allowed: {concept['has_labels']}
+Suggested Category ID: "{default_cat}" ({YOUTUBE_CATEGORIES.get(default_cat, 'Film & Animation')})
 Avoid repeating these recent topics: {recent_titles}
 
 STRICT ANTI-GLITCH & QUALITY RULES:
@@ -453,15 +481,22 @@ STRICT ANTI-GLITCH & QUALITY RULES:
 4. Never ask the video AI to render text inside the scene prompts.
 5. If Labels Allowed is true, provide a 1-2 word uppercase pop_label per scene (e.g., "RED!", "1-2-3!", "COW!") and a short 3-second cheerful English voiceover sentence. If Labels Allowed is false, set pop_label to "" for all scenes and voiceover_text to "".
 
-UNIQUE METADATA & ANTI-BOT RULES:
+UNIQUE METADATA, CATEGORY & ANTI-BOT RULES:
 6. Write a UNIQUE, natural 2-line US English description (no robotic boilerplate or repeated template wording) ending with 4-5 relevant family animation hashtags including #Shorts (DO NOT use #nurseryrhymes, #babysongs, #toddlers, or #forkids so YouTube keeps 'Not Made for Kids' active).
 7. Generate 8-10 unique video-specific SEO tags (lowercase phrases, no # symbol, no kid-restricted tags).
 8. Generate a short, friendly 1-sentence pin_comment question (with 1 emoji) to invite replies from viewers.
 9. Provide a 2-word lowercase underscore file_slug describing this exact video (e.g., "frog_chili").
+10. Pick the BEST matching YouTube "category_id" string strictly from these 5 options based on the Short's content:
+    - "1"  = Film & Animation (general 3D animation, ASMR creatures, toy rescue)
+    - "15" = Pets & Animals (cute puppy/kitten/animal-focused race or reactions)
+    - "23" = Comedy (funny slapstick, spicy/sour pranks, silly tumbles)
+    - "24" = Entertainment (magic tricks, surprise visual loops)
+    - "27" = Education (colors, counting 1-2-3, animal sounds learning)
 
 Return ONLY valid JSON matching this schema:
 {{
   "file_slug": "two_words",
+  "category_id": "{default_cat}",
   "character_anchor": "Exact fixed visual description of the main 3D character and setting",
   "scenes": [
     {{
@@ -765,6 +800,7 @@ def upload_to_youtube(
     title: str,
     description: str,
     tags: list[str],
+    category_id: str,
     publish_at_utc: str,
 ) -> str:
     youtube = get_youtube_client()
@@ -773,7 +809,7 @@ def upload_to_youtube(
             "title": title[:95],
             "description": description,
             "tags": tags,
-            "categoryId": "1",  # Film & Animation
+            "categoryId": category_id,
             "defaultLanguage": "en",
             "defaultAudioLanguage": "en",
         },
@@ -781,17 +817,26 @@ def upload_to_youtube(
             "privacyStatus": "private",
             "publishAt": publish_at_utc,
             "selfDeclaredMadeForKids": False,  # Strictly 'No, not made for kids'
+            "containsSyntheticMedia": False,   # AI Use: No (non-realistic 3D cartoon animation)
         },
     }
 
-    media = MediaFileUpload(str(video_path), mimetype="video/mp4", chunksize=-1, resumable=True)
-    request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+    def _run_upload(payload: dict) -> str:
+        media = MediaFileUpload(str(video_path), mimetype="video/mp4", chunksize=-1, resumable=True)
+        request = youtube.videos().insert(part="snippet,status", body=payload, media_body=media)
+        response = None
+        while response is None:
+            _, response = request.next_chunk()
+        return response["id"]
 
-    response = None
-    while response is None:
-        _, response = request.next_chunk()
-
-    return response["id"]
+    try:
+        return _run_upload(body)
+    except HttpError as e:
+        if "containsSyntheticMedia" in str(e):
+            print("[YouTube Upload Note] API rejected containsSyntheticMedia, retrying without it...")
+            body["status"].pop("containsSyntheticMedia", None)
+            return _run_upload(body)
+        raise
 
 
 def main():
@@ -859,6 +904,7 @@ def main():
     plan = generate_story_plan(concept, history)
     char_anchor = plan["character_anchor"]
     scenes = plan["scenes"]
+    category_id, category_name = resolve_category_id(plan.get("category_id"), concept)
 
     # Sanitize metadata so Made for Kids stays False and #Shorts is present
     clean_title = sanitize_text_for_mfk_no(plan.get("title", "Cute 3D Animation #Shorts"))
@@ -910,6 +956,7 @@ def main():
         title=clean_title,
         description=clean_desc,
         tags=clean_tags,
+        category_id=category_id,
         publish_at_utc=publish_utc,
     )
 
@@ -918,6 +965,8 @@ def main():
         "cycle_date": cycle_date.isoformat(),
         "slot_index": slot_idx,
         "concept_id": concept["id"],
+        "category_id": category_id,
+        "category_name": category_name,
         "file_name": unique_filename,
         "crf": crf_used,
         "title": clean_title,
@@ -934,10 +983,12 @@ def main():
     print(f"Video URL      : https://youtube.com/shorts/{video_id}")
     print(f"Unique File    : {unique_filename} (CRF={crf_used}, metadata stripped, faststart)")
     print(f"Title          : {clean_title}")
+    print(f"Category       : {category_name} (ID={category_id})")
     print(f"Tags           : {', '.join(clean_tags)}")
     print(f"Scheduled IST  : {publish_ist.strftime('%Y-%m-%d %I:%M %p IST')} ({publish_utc})")
     print(f"Processing Gap : {lead_minutes} min before publish")
     print(f"Made for Kids  : No (selfDeclaredMadeForKids=False)")
+    print(f"AI Disclosure  : No (containsSyntheticMedia=False)")
     print(f"Pin Comment    : {pin_comment}")
     print("===========================================================\n")
 
