@@ -25,6 +25,7 @@ from audio_engine import (
 
 # --- CORE CONFIGURATION ---
 LTX_SPACE_ID = "Lightricks/LTX-2.5"
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
 HISTORY_FILE = "history.json"
 WORK_DIR = Path("build_tmp")
 IST_TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -62,7 +63,7 @@ IST_PUBLISH_TARGETS = [
 
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-# 8 USA Kids & Family 3D Animation Concepts (all reference categories covered)
+# 8 USA Kids & Family 3D Animation Concepts
 CONCEPTS = [
     {
         "id": "animal_slapstick",
@@ -194,9 +195,11 @@ def resolve_slot_index(event_name: str, schedule_cron: str, manual_slot_env: str
     # Fallback by closest IST minute-of-day
     approx_ist_minutes = [21 * 60 + 15, 22 * 60 + 25, 23 * 60 + 35, 0 * 60 + 40, 1 * 60 + 50]
     cur_min = now_ist.hour * 60 + now_ist.minute
+
     def dist(a: int, b: int) -> int:
         d = abs(a - b)
         return min(d, 1440 - d)
+
     return min(range(5), key=lambda idx: dist(cur_min, approx_ist_minutes[idx]))
 
 
@@ -242,7 +245,7 @@ def compute_publish_at_utc(slot_idx: int, is_manual: bool, has_explicit_slot: bo
 
     target = target.replace(second=0, microsecond=0)
 
-    # Never land on fixed :00 or :30 (also guarantees UTC :00/:30 avoided since IST is UTC+5:30)
+    # Never land on fixed :00 or :30
     if target.minute in (0, 30):
         step = rng.choice([2, 3, 4])
         if (not is_manual) and (target + datetime.timedelta(minutes=step) > max_pub):
@@ -347,7 +350,7 @@ def sanitize_tags(tags: list[str] | None, fallback_concept: str) -> list[str]:
 
 
 def make_unique_filename(slug: str, concept_id: str) -> str:
-    """Generates unique filename like frog_chili_dec20_4821.mp4 instead of short.mp4."""
+    """Generates unique filename like frog_chili_dec21_4821.mp4 instead of short.mp4."""
     clean_slug = re.sub(r"[^a-z0-9_]", "", (slug or "").lower().replace(" ", "_").replace("-", "_"))
     clean_slug = re.sub(r"_+", "_", clean_slug).strip("_")[:24]
     if not clean_slug:
@@ -357,7 +360,7 @@ def make_unique_filename(slug: str, concept_id: str) -> str:
     return f"{clean_slug}_{date_tag}_{rand_digits}.mp4"
 
 
-# --- AUTO-COMMENT ENGINE (For Newly Published Videos) ---
+# --- AUTO-COMMENT ENGINE (Optional, safe try/except) ---
 
 def post_pending_comments(history: list[dict]) -> None:
     """Posts creator engagement questions via YouTube API once scheduled videos go public."""
@@ -415,21 +418,15 @@ def post_pending_comments(history: list[dict]) -> None:
             item["comment_posted"] = True
             item["comment_id"] = resp.get("id", "")
             changed = True
-            print(
-                f"[Auto-Comment Posted] https://youtube.com/shorts/{vid} | "
-                f"Comment: \"{comment_text}\" (Open YouTube app to tap Pin — API does not support pinning.)"
-            )
+            print(f"[Auto-Comment Posted] https://youtube.com/shorts/{vid} | Comment: \"{comment_text}\"")
         except HttpError as e:
             item["comment_attempts"] = item.get("comment_attempts", 0) + 1
             changed = True
-            print(
-                f"[Auto-Comment Note] Video {vid} failed (attempt {item['comment_attempts']}): {e}. "
-                "Ensure YT_REFRESH_TOKEN includes youtube.force-ssl scope."
-            )
+            print(f"[Auto-Comment Note] Video {vid} skipped (attempt {item['comment_attempts']}): {e}")
         except Exception as e:
             item["comment_attempts"] = item.get("comment_attempts", 0) + 1
             changed = True
-            print(f"[Auto-Comment Note] Video {vid} error: {e}")
+            print(f"[Auto-Comment Note] Video {vid} skipped: {e}")
 
     if changed:
         save_history(history)
@@ -490,15 +487,27 @@ Return ONLY valid JSON matching this schema:
   "pin_comment": "Short engaging question for viewers? 😄"
 }}
 """
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.9,
-        ),
-    )
-    return json.loads(response.text)
+    last_err = None
+    for model_name in GEMINI_MODELS:
+        try:
+            print(f"[Gemini] Generating story plan using {model_name}...")
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.9,
+                ),
+            )
+            raw_text = (response.text or "").strip()
+            raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
+            raw_text = re.sub(r"\s*```$", "", raw_text)
+            return json.loads(raw_text)
+        except Exception as e:
+            print(f"[Gemini Fallback] {model_name} failed: {e}")
+            last_err = e
+
+    raise RuntimeError(f"All Gemini models failed: {last_err}")
 
 
 # --- LTX-2.5 VIDEO GENERATION (20-TOKEN ROTATION + LAST-FRAME CHAINING) ---
@@ -913,7 +922,6 @@ def main():
     print(f"Processing Gap : {lead_minutes} min before publish")
     print(f"Made for Kids  : No (selfDeclaredMadeForKids=False)")
     print(f"Pin Comment    : {pin_comment}")
-    print("Note: Comment will auto-post via API after publish; open YouTube app to tap Pin.")
     print("===========================================================\n")
 
 
