@@ -25,7 +25,7 @@ from audio_engine import (
 
 # --- CORE CONFIGURATION ---
 LTX_SPACE_ID = "Lightricks/LTX-2.5"
-GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 HISTORY_FILE = "history.json"
 WORK_DIR = Path("build_tmp")
 IST_TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -432,7 +432,7 @@ def post_pending_comments(history: list[dict]) -> None:
         save_history(history)
 
 
-# --- GEMINI STORY DIRECTOR & UNIQUE METADATA ---
+# --- GEMINI STORY DIRECTOR & UNIQUE METADATA (With 503 Auto-Retry) ---
 
 def generate_story_plan(concept: dict, history: list[dict]) -> dict:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
@@ -488,26 +488,43 @@ Return ONLY valid JSON matching this schema:
 }}
 """
     last_err = None
-    for model_name in GEMINI_MODELS:
-        try:
-            print(f"[Gemini] Generating story plan using {model_name}...")
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.9,
-                ),
-            )
-            raw_text = (response.text or "").strip()
-            raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
-            raw_text = re.sub(r"\s*```$", "", raw_text)
-            return json.loads(raw_text)
-        except Exception as e:
-            print(f"[Gemini Fallback] {model_name} failed: {e}")
-            last_err = e
+    dead_models: set[str] = set()
+    max_rounds = 4
 
-    raise RuntimeError(f"All Gemini models failed: {last_err}")
+    for round_num in range(1, max_rounds + 1):
+        for model_name in GEMINI_MODELS:
+            if model_name in dead_models:
+                continue
+            try:
+                print(f"[Gemini] Round {round_num}/{max_rounds} — generating story plan using {model_name}...")
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.9,
+                    ),
+                )
+                raw_text = (response.text or "").strip()
+                raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
+                raw_text = re.sub(r"\s*```$", "", raw_text)
+                return json.loads(raw_text)
+            except Exception as e:
+                err_str = str(e)
+                print(f"[Gemini Fallback] {model_name} failed: {err_str}")
+                last_err = e
+                if "404" in err_str or "NOT_FOUND" in err_str:
+                    dead_models.add(model_name)
+
+        if len(dead_models) >= len(GEMINI_MODELS):
+            break
+
+        if round_num < max_rounds:
+            wait_sec = 15 * round_num
+            print(f"[Gemini Retry] High demand (503/temp error). Waiting {wait_sec}s before retry...")
+            time.sleep(wait_sec)
+
+    raise RuntimeError(f"All Gemini models failed after {max_rounds} rounds: {last_err}")
 
 
 # --- LTX-2.5 VIDEO GENERATION (20-TOKEN ROTATION + LAST-FRAME CHAINING) ---
