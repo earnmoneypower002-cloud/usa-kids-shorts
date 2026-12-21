@@ -32,5 +32,24 @@
     "pin_comment": "Would you hug that giant marshmallow or eat it first? 🐰",
     "comment_posted": false,
     "comment_attempts": 0
+  },
+  {
+    "timestamp_utc": "2026-12-21T18:55:35.443641+00:00",
+    "cycle_date": "2026-12-21",
+    "slot_index": 2,
+    "concept_id": "clumsy_chef_kitchen",
+    "scene_count": 4,
+    "approx_duration_sec": 17.3,
+    "category_id": "23",
+    "category_name": "Comedy",
+    "file_name": "hamster_chef_dec22_2050.mp4",
+    "crf": 21,
+    "title": "Tiny Chef's Giant Pancake Fail! 🥞 #Shorts",
+    "video_id": "SjsAzVRRx_c",
+    "scheduled_utc": "2026-12-21T19:57:00Z",
+    "lead_minutes": 61,
+    "pin_comment": "Would you take a bite of Hammy's pancake? 🥞",
+    "comment_posted": false,
+    "comment_attempts": 0
   }
 ]
