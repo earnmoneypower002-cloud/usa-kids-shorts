@@ -38,8 +38,11 @@ YOUTUBE_CATEGORIES = {
 }
 
 # --- ANTI-BOT DEFAULTS (Override via GitHub Variables/Secrets if ever needed) ---
-# "auto_warmup": Days 1-7 -> 1-2/day | Days 8-14 -> 2-3/day | Day 15+ -> full rotate345 (3-5/day)
-# Other options: "ramp1", "ramp2", "rotate345"
+# "auto_warmup" (21-day trust builder):
+#   Days 1-7   -> 1/day (escapes fresh-channel 0-view jail)
+#   Days 8-14  -> 1-2/day
+#   Days 15-21 -> 2-3/day
+#   Day 22+    -> full rotate345 (3-5/day rotating every 14 days)
 DEFAULT_DAILY_MODE = "auto_warmup"
 DEFAULT_CHANNEL_SEED = 94721  # Unique number for this channel only
 
@@ -72,78 +75,89 @@ IST_PUBLISH_TARGETS = [
 
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-# 8 COPPA-Safe, All-Ages USA 3D Comedy & Animation Concepts (Pixar/Minions vibe, zero on-screen text)
+# 8 COPPA-Safe, High-Retention 3D Comedy Concepts locked to the 3-4 scene (~13-18s) sweet spot
 CONCEPTS = [
     {
         "id": "animal_slapstick",
         "name": "3D Animal Slapstick & Spicy/Sour Reaction",
         "min_scenes": 3,
         "max_scenes": 4,
+        "character_limit": "STRICTLY ONLY ONE single cute 3D animal (never duplicate or add a second animal).",
         "default_category_id": "23",  # Comedy
-        "style_guide": "Wordless Pixar-style 3D animal comedy (cute chubby green frog, otter, or red panda). Simple slapstick reaction like tasting a bright red chili or super sour lemon, cartoonish steam from ears, bouncy jump, and a funny cool-down ending. NO text on screen.",
+        "style_guide": "Wordless Pixar-style 3D animal comedy (one cute chubby green frog, otter, or red panda). Instant hook taking a big bite of a bright red chili or super sour lemon, hilarious cartoon steam from ears, bouncy jump into cool water or milk, and satisfied goofy smile.",
     },
     {
         "id": "fruit_dino_asmr",
         "name": "Fruit-Dino & Plush Creature ASMR",
         "min_scenes": 3,
-        "max_scenes": 5,
+        "max_scenes": 4,
+        "character_limit": "STRICTLY ONLY ONE single cute 3D hybrid creature (never clone or duplicate).",
         "default_category_id": "1",   # Film & Animation
-        "style_guide": "Adorable hybrid fruit-animal 3D creature (strawberry baby dino or watermelon hippo) discovering, sniffing, and happily munching giant glossy jelly fruit in a sunny colorful forest until full and sleepy. Crisp crunching sounds. NO text on screen.",
+        "style_guide": "One adorable hybrid fruit-animal 3D creature (strawberry baby dino or watermelon hippo) spotting a giant glowing jelly berry, taking big crispy crunchy bites with sparkling juice drops, then happy belly-patting nap.",
     },
     {
         "id": "animal_food_race",
         "name": "Animal Food Race & Funny Sharing Twist",
-        "min_scenes": 4,
-        "max_scenes": 6,
+        "min_scenes": 3,
+        "max_scenes": 4,
+        "character_limit": "STRICTLY TWO distinct cute animals only (e.g., one brown puppy and one white kitten — never duplicate either).",
         "default_category_id": "15",  # Pets & Animals
-        "style_guide": "Two cute 3D animals (puppy and kitten, or duckling and bunny) spotting a giant cupcake or ice cream cone, racing clumsily toward it, funny tumble with frosting on nose, and a complete heartwarming ending where they happily share it. NO text on screen.",
+        "style_guide": "One brown puppy and one white kitten scrambling toward a giant frosted cupcake on a sunny picnic table, clumsy comical tumble with frosting splat on both noses, then happily sharing a bite together.",
     },
     {
         "id": "clumsy_chef_kitchen",
         "name": "Tiny 3D Animal Clumsy Chef Comedy",
-        "min_scenes": 4,
-        "max_scenes": 5,
+        "min_scenes": 3,
+        "max_scenes": 4,
+        "character_limit": "STRICTLY ONLY ONE single tiny 3D animal chef (never add a second character).",
         "default_category_id": "23",  # Comedy
-        "style_guide": "Tiny chubby 3D hamster or fluffy cat wearing a tiny chef hat trying to flip a giant pancake or decorate a cupcake in a cozy kitchen, comical flour puff explosion on its face, then proudly serving the wobbly treat. NO text on screen.",
+        "style_guide": "One tiny chubby 3D hamster or fluffy orange cat wearing a tall white chef hat flipping a giant pancake in a sunlit kitchen, comical flour puff explosion turning its fur white, pancake landing flat on its head, then proudly serving the wobbly stack.",
     },
     {
         "id": "sneaky_snack_heist",
         "name": "Sneaky 3D Animal Cookie Jar Heist",
-        "min_scenes": 4,
-        "max_scenes": 6,
+        "min_scenes": 3,
+        "max_scenes": 4,
+        "character_limit": "STRICTLY ONLY ONE single sneaky 3D animal (never duplicate or clone).",
         "default_category_id": "23",  # Comedy
-        "style_guide": "Playful 3D raccoon or chubby squirrel doing a silly tiptoe stealth mission across a sunny table to grab a giant chocolate chip cookie, funny clumsy slip, and escaping happily with crumbs on cheeks. NO text on screen.",
+        "style_guide": "One playful 3D raccoon or chubby squirrel tiptoeing across a sunny kitchen counter toward a glowing glass cookie jar, comical slip as the lid pops off, stuffing cheeks with a giant chocolate chip cookie and winking happily.",
     },
     {
         "id": "weather_puddle_comedy",
         "name": "Grumpy Cute Animal vs Tiny Raincloud",
         "min_scenes": 3,
-        "max_scenes": 5,
+        "max_scenes": 4,
+        "character_limit": "STRICTLY ONLY ONE single cute 3D animal (never clone or add a second animal).",
         "default_category_id": "15",  # Pets & Animals
-        "style_guide": "Fluffy grumpy 3D cat or tiny duckling followed everywhere by a single comical tiny raincloud in a sunny park, trying to dodge it with a leaf umbrella, and finally laughing while splashing in a rainbow puddle. NO text on screen.",
+        "style_guide": "One fluffy grumpy 3D kitten or tiny duckling followed everywhere by a single comical tiny grey raincloud in a sunny park, trying to hide under a big green leaf, getting soaked by a silly splash, then giggling while jumping in a rainbow puddle.",
     },
     {
         "id": "toy_farm_rescue",
         "name": "3D Miniature Rescue Adventure",
-        "min_scenes": 4,
-        "max_scenes": 6,
+        "min_scenes": 3,
+        "max_scenes": 4,
+        "character_limit": "STRICTLY ONE tiny yellow duckling and ONE smiling red mini jeep only (never duplicate the duckling or jeep).",
         "default_category_id": "1",   # Film & Animation
-        "style_guide": "Bright 3D miniature world where a baby duckling or hedgehog gets stuck in a muddy puddle, a cute smiling red mini jeep or tractor rushes in, gently pulls them out onto green grass, and they celebrate with happy bounces. NO text on screen.",
+        "style_guide": "Bright 3D miniature garden where one baby yellow duckling sits stuck in a small mud puddle, one smiling red toy jeep rolls right up and bumps a wooden plank bridge to the puddle, the duckling hops cleanly out onto green grass and both bounce happily.",
     },
     {
         "id": "cozy_magic_loop",
         "name": "Cozy Magic Wand Backfire & Bouncy Loop",
         "min_scenes": 3,
         "max_scenes": 4,
+        "character_limit": "STRICTLY ONLY ONE single cute 3D magician animal (never duplicate or clone).",
         "default_category_id": "24",  # Entertainment
-        "style_guide": "Cute 3D bunny or bear wearing a tiny magician hat waves a glowing star wand, accidentally turns a carrot into giant floating bouncy marshmallows and bubbles, and catches one happily. Seamless loop feeling. NO text on screen.",
+        "style_guide": "One cute 3D white bunny or bear wearing a tiny sparkly magician hat waves a glowing star wand at a carrot, comical puff of pastel sparkles turns it into giant floating bouncy marshmallows and bubbles, and the bunny happily lands in a soft marshmallow pile.",
     },
 ]
 
+# Strong anti-glitch, anti-cloning, anti-text, and no-speech enforcement for LTX-2.5
 NEGATIVE_PROMPT_SUFFIX = (
-    " Smooth Pixar-style 3D render, bright studio lighting, clean edges, stable character proportions, "
-    "no background music, crisp sound effects only. Avoid distorted face, extra limbs, morphing, "
-    "melting, blurry, flickering, watermarks, subtitles, or any text."
+    " Smooth Pixar-style 3D animation, vibrant studio lighting, crisp textures, rock-solid character "
+    "proportions, exact same single subject continuity with zero character cloning or extra animals. "
+    "Purely silent characters with NO speech, NO talking, NO human voices, NO mumbling, NO background "
+    "music — crisp playful cartoon sound effects only. Strictly NO subtitles, NO captions, NO bottom "
+    "text, NO credits, NO watermarks, NO logos, NO distorted faces, NO extra limbs, NO flickering."
 )
 
 # Forbidden tags/hashtags so YouTube keeps 'Not Made for Kids' active
@@ -158,11 +172,19 @@ FALLBACK_TAG_POOL = [
     "3d animation", "cute animals", "funny animation", "pixar style",
     "animated short", "animal comedy", "cute cartoon", "3d character",
     "funny moments", "wholesome animation", "cgi short", "adorable animals",
-    "animated comedy", "short film", "funny pets", "shorts",
+    "animated comedy", "short film", "funny pets", "try not to laugh",
+]
+
+# Varied human-like description formats to eliminate template footprint
+DESCRIPTION_STYLES = [
+    "Write ONE short witty sentence about the video, then a newline and 3 relevant hashtags including #shorts.",
+    "Write ONE playful question to viewers about the funny moment, then a newline and 2-3 relevant hashtags including #shorts.",
+    "Write TWO very brief casual US English lines reacting to the scene, ending with 3 relevant hashtags including #shorts.",
+    "Write ONE punchy 8-word reaction line + 1 emoji, followed by 3 relevant hashtags including #shorts.",
 ]
 
 
-# --- ANTI-BOT SCHEDULING & AUTO WARM-UP ENGINE ---
+# --- ANTI-BOT SCHEDULING & 21-DAY AUTO WARM-UP ENGINE ---
 
 def get_cycle_date(now_ist: datetime.datetime) -> datetime.date:
     """Groups 9:15 PM - 1:50 AM IST slots under the same evening broadcast day."""
@@ -238,11 +260,14 @@ def get_daily_plan(
         phase = "ramp2"
     elif mode == "auto_warmup":
         if days_active < 7:
-            count = rng_day.choice([1, 2])
-            phase = f"warmup_week1 (day {days_active + 1}/14 -> {count}/day)"
+            count = 1
+            phase = f"warmup_week1 (day {days_active + 1}/21 -> 1/day)"
         elif days_active < 14:
+            count = rng_day.choice([1, 2])
+            phase = f"warmup_week2 (day {days_active + 1}/21 -> {count}/day)"
+        elif days_active < 21:
             count = rng_day.choice([2, 3])
-            phase = f"warmup_week2 (day {days_active + 1}/14 -> {count}/day)"
+            phase = f"warmup_week3 (day {days_active + 1}/21 -> {count}/day)"
         else:
             pattern_idx = ((week_idx // 2) + channel_seed) % len(WEEKLY_PATTERNS)
             count = WEEKLY_PATTERNS[pattern_idx][weekday]
@@ -393,7 +418,7 @@ def save_history(history: list[dict]) -> None:
 
 
 def pick_concept(history: list[dict]) -> dict:
-    """Randomly picks a concept while avoiding the last 3 used concepts (breaks fixed 1->8 loop)."""
+    """Randomly picks a concept while avoiding the last 3 used concepts."""
     recent_ids = {item.get("concept_id") for item in history[-3:]}
     candidates = [c for c in CONCEPTS if c["id"] not in recent_ids] or CONCEPTS
     return random.choice(candidates)
@@ -416,8 +441,19 @@ def sanitize_text_for_mfk_no(text: str) -> str:
     return re.sub(r"\s{2,}", " ", cleaned).strip()
 
 
+def sanitize_human_title(title: str) -> str:
+    """Keeps title clean and human-like by stripping robotic #Shorts spam from titles."""
+    cleaned = sanitize_text_for_mfk_no(title or "Wait for the ending")
+    # Strip #shorts from title 85% of the time (keep #shorts in description instead)
+    if random.random() < 0.85:
+        cleaned = re.sub(r"\s*#shorts\b", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip(" -|")
+    return (cleaned or "Wait for the ending!")[:90]
+
+
 def sanitize_tags(tags: list[str] | None, fallback_concept: str) -> list[str]:
-    sampled_fallbacks = random.sample(FALLBACK_TAG_POOL, k=min(4, len(FALLBACK_TAG_POOL)))
+    target_max = random.randint(5, 10)  # Variable tag count looks human, not templated
+    sampled_fallbacks = random.sample(FALLBACK_TAG_POOL, k=min(3, len(FALLBACK_TAG_POOL)))
     base_candidates = list(tags or []) + sampled_fallbacks
     result = []
     seen = set()
@@ -427,18 +463,18 @@ def sanitize_tags(tags: list[str] | None, fallback_concept: str) -> list[str]:
         key = t.lower().replace(" ", "")
         if not t or len(t) < 2 or key in seen or key in BANNED_KID_TAGS:
             continue
-        if total_chars + len(t) + 1 > 430 or len(result) >= 11:
+        if total_chars + len(t) + 1 > 400 or len(result) >= target_max:
             break
         result.append(t)
         seen.add(key)
         total_chars += len(t) + 1
     if not result:
-        return ["3d animation", "funny animation", fallback_concept[:20], "shorts"]
+        return ["3d animation", "funny animation", fallback_concept[:20]]
     return result
 
 
 def make_unique_filename(slug: str, concept_id: str) -> str:
-    """Generates unique filename like frog_chili_dec21_4821.mp4 instead of short.mp4."""
+    """Generates unique filename like frog_chili_dec22_4821.mp4 instead of short.mp4."""
     clean_slug = re.sub(r"[^a-z0-9_]", "", (slug or "").lower().replace(" ", "_").replace("-", "_"))
     clean_slug = re.sub(r"_+", "_", clean_slug).strip("_")[:24]
     if not clean_slug:
@@ -448,135 +484,67 @@ def make_unique_filename(slug: str, concept_id: str) -> str:
     return f"{clean_slug}_{date_tag}_{rand_digits}.mp4"
 
 
-# --- AUTO-COMMENT ENGINE (Disabled by default to prevent 403 API noise) ---
-
-def post_pending_comments(history: list[dict]) -> None:
-    """Only runs if ENABLE_AUTO_COMMENT=true (requires youtube.force-ssl OAuth scope)."""
-    if os.environ.get("ENABLE_AUTO_COMMENT", "false").strip().lower() != "true":
-        return
-
-    now_utc = datetime.datetime.now(datetime.timezone.utc)
-    pending = [
-        item for item in history
-        if item.get("video_id")
-        and item.get("pin_comment")
-        and item.get("comment_posted") is False
-        and item.get("comment_attempts", 0) < 3
-    ]
-    if not pending:
-        return
-
-    ready = []
-    for item in pending:
-        sched_str = item.get("scheduled_utc", "")
-        if not sched_str:
-            continue
-        try:
-            sched_dt = datetime.datetime.strptime(sched_str, "%Y-%m-%dT%H:%M:%SZ").replace(
-                tzinfo=datetime.timezone.utc
-            )
-            if now_utc >= sched_dt + datetime.timedelta(minutes=3):
-                ready.append(item)
-        except Exception:
-            continue
-
-    if not ready:
-        return
-
-    try:
-        youtube = get_youtube_client()
-    except Exception as e:
-        print(f"[Auto-Comment Warning] Could not init YouTube client: {e}")
-        return
-
-    changed = False
-    for item in ready[:5]:
-        vid = item["video_id"]
-        comment_text = item["pin_comment"]
-        try:
-            resp = youtube.commentThreads().insert(
-                part="snippet",
-                body={
-                    "snippet": {
-                        "videoId": vid,
-                        "topLevelComment": {
-                            "snippet": {"textOriginal": comment_text}
-                        },
-                    }
-                },
-            ).execute()
-            item["comment_posted"] = True
-            item["comment_id"] = resp.get("id", "")
-            changed = True
-            print(f"[Auto-Comment Posted] https://youtube.com/shorts/{vid}")
-        except Exception as e:
-            item["comment_attempts"] = item.get("comment_attempts", 0) + 1
-            changed = True
-            print(f"[Auto-Comment Note] Video {vid} skipped: {e}")
-
-    if changed:
-        save_history(history)
-
-
-# --- GEMINI STORY DIRECTOR & UNIQUE METADATA (Dynamic Story-Driven Scene Count) ---
+# --- GEMINI STORY DIRECTOR & UNIQUE METADATA (3-4 Scene Sweet Spot + Instant Hook) ---
 
 def generate_story_plan(concept: dict, history: list[dict]) -> dict:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     recent_titles = [h.get("title", "") for h in history[-25:]]
     default_cat = concept.get("default_category_id", "1")
     min_s = concept.get("min_scenes", 3)
-    max_s = concept.get("max_scenes", 6)
+    max_s = concept.get("max_scenes", 4)
+    char_limit = concept.get("character_limit", "STRICTLY ONLY ONE single cute 3D character.")
+    desc_style = random.choice(DESCRIPTION_STYLES)
 
     prompt = f"""
-You are a senior 3D animation director creating a viral, all-ages vertical YouTube Short (Pixar/Minions style comedy) for a broad USA audience.
+You are a senior Pixar-style 3D animation director creating a high-retention vertical YouTube Short for a broad all-ages USA audience.
 
 Selected Concept: {concept['name']}
 Creative Direction: {concept['style_guide']}
-Allowed Scene Range: Choose between {min_s} and {max_s} sequential 5-second scenes (~{min_s * 4.5:.0f}s to ~{max_s * 4.5:.0f}s total).
+Character Count Constraint: {char_limit}
+Scene Count: Choose either {min_s} or {max_s} sequential 5-second scenes (~13s to ~18s total) — whichever finishes the comedic arc cleanly with zero rushed or stretched beats.
 Suggested Category ID: "{default_cat}" ({YOUTUBE_CATEGORIES.get(default_cat, 'Film & Animation')})
 Avoid repeating these recent topics: {recent_titles}
 
-STORY PACING & COMPLETE ENDING RULES:
-1. Decide the exact number of 5-second scenes (between {min_s} and {max_s}) needed so the mini-story plays out naturally and finishes with a COMPLETE, funny, satisfying ending — NEVER cut off mid-action and NEVER pad needlessly.
-   - Quick visual gags work best in 3–4 scenes (~14–18s).
-   - Mini-stories (races, rescues, heists, kitchen mishaps) should use 4–6 scenes (~18–27s) so Hook -> Build-up -> Funny Twist -> Climax -> Punchline Ending all land cleanly.
-2. Keep the EXACT SAME character description and background across EVERY scene so Last-Frame Chaining keeps the character consistent.
-3. Maximum 1 or 2 cute 3D characters. Keep physical action simple and clear per 5-second beat (looking, tiptoeing, hopping, eating, slipping, bouncing, pulling) — NO weapons, NO complex finger movements, NO crowds.
-4. Strictly WORDLESS visual storytelling — NEVER put text, captions, letters, numbers, or speech bubbles inside any scene prompt.
+HIGH-RETENTION & ANTI-GLITCH RULES:
+1. INSTANT 0.0-SECOND HOOK: Scene 1 MUST start immediately mid-action or with a big expressive close-up right on Frame 1 (NO slow empty establishing shots or static pauses) so viewers don't swipe away.
+2. COMPLETE PUNCHLINE ENDING: Structure cleanly as Hook (Scene 1) -> Escalation/Twist (Scene 2) -> Big Comedic Climax (Scene 3) -> Optional Cute Resolution/Loop (Scene 4). NEVER leave an unfinished ending.
+3. ZERO CHARACTER CLONING: Keep the EXACT SAME character appearance, size, clothing, and background across EVERY scene. Explicitly state the exact character count in every scene prompt so the video AI never spawns a duplicate/clone animal.
+4. SIMPLE, CLEAR PHYSICS: One clear physical action per 5-second scene (biting, slipping, jumping, puffing flour, splashing, catching) — NO weapons, NO complex fingers, NO sudden teleporting off-screen.
+5. 100% WORDLESS & SILENT CHARACTERS: Characters NEVER speak, talk, or whisper — describe ONLY playful physical sound effects (crunch, boing, pop, splash, giggle). NEVER put any text, subtitles, letters, or signs in any scene.
 
-UNIQUE METADATA, CATEGORY & COPPA-SAFE ANTI-BOT RULES:
-5. Write a natural, clever 2-line US English description tailored to this exact Short (never repeat boilerplate wording), ending with 3–4 relevant hashtags including #Shorts.
-   - STRICTLY AVOID toddler/nursery keywords or hashtags (#nurseryrhymes, #babysongs, #toddlers, #forkids, #preschool) — target general all-ages 3D comedy/animation viewers.
-6. Generate 7–9 unique video-specific SEO tags (lowercase phrases, no # symbol, no kid-restricted tags).
-7. Generate a short, natural 1-sentence pin_comment question (with 1 emoji) for viewer engagement.
-8. Provide a 2-word lowercase underscore file_slug describing this exact video (e.g., "frog_chili").
-9. Pick the BEST matching YouTube "category_id" string strictly from these 4 options:
-   - "1"  = Film & Animation (3D CGI shorts, ASMR creatures, miniature rescue)
-   - "15" = Pets & Animals (cute puppy/kitten/animal-focused race or reactions)
-   - "23" = Comedy (funny slapstick, spicy/sour pranks, clumsy chef, cookie heist)
-   - "24" = Entertainment (magic tricks, visual loops, lighthearted fun)
+HUMAN-LIKE METADATA & COPPA-SAFE RULES:
+6. Title: Catchy, curiosity-driven 30-50 char US English title (max 1 emoji, DO NOT put #Shorts in the title).
+7. Description: {desc_style}
+   - STRICTLY AVOID toddler/nursery tags (#nurseryrhymes, #babysongs, #toddlers, #forkids, #preschool).
+8. Generate 6-9 unique video-specific SEO tags (lowercase phrases, no # symbol, no kid-restricted tags).
+9. Provide a 2-word lowercase underscore file_slug describing this exact video (e.g., "hamster_pancake").
+10. Pick the BEST matching YouTube "category_id" string strictly from these 4 options:
+    - "1"  = Film & Animation (3D CGI shorts, ASMR creatures, miniature rescue)
+    - "15" = Pets & Animals (cute puppy/kitten/animal-focused race or reactions)
+    - "23" = Comedy (funny slapstick, spicy/sour pranks, clumsy chef, cookie heist)
+    - "24" = Entertainment (magic tricks, visual loops, lighthearted fun)
 
-Return ONLY valid JSON matching this schema (the "scenes" array MUST contain between {min_s} and {max_s} scene objects):
+Return ONLY valid JSON matching this schema (the "scenes" array MUST contain {min_s} or {max_s} scene objects):
 {{
   "file_slug": "two_words",
   "category_id": "{default_cat}",
-  "character_anchor": "Exact fixed visual description of the main 3D character and setting",
+  "character_anchor": "Exact fixed visual description of the character(s), exact count, and fixed sunlit setting",
   "scenes": [
     {{
       "scene_number": 1,
-      "visual_prompt": "Detailed 5-second opening hook + single simple action + crisp sound effects description"
+      "visual_prompt": "Instant frame-1 hook action + camera close-up + crisp non-verbal sound effects"
     }},
     {{
       "scene_number": 2,
-      "visual_prompt": "Continuation from last frame + funny twist + sound effects description"
+      "visual_prompt": "Direct continuation from last frame + funny twist + crisp sound effects"
     }},
     {{
       "scene_number": 3,
-      "visual_prompt": "Continuation from last frame + climax or punchline ending + sound effects description"
+      "visual_prompt": "Direct continuation from last frame + big funny climax or punchline ending + crisp sound effects"
     }}
   ],
-  "title": "Catchy 45-char US English title with 1 emoji #Shorts",
-  "description": "Natural line 1 about what happens.\nNatural line 2 playful viewer line + #3danimation #funnycartoon #Shorts",
+  "title": "He instantly regretted that giant bite 😅",
+  "description": "Short natural viewer line.\n#3danimation #funnycartoon #shorts",
   "tags": ["tag one", "tag two"],
   "pin_comment": "Short engaging question for viewers? 😄"
 }}
@@ -724,14 +692,14 @@ def extract_last_frame(video_path: Path, frame_out: Path) -> str:
     return str(frame_out)
 
 
-# --- ANTI-TEMPLATE DYNAMIC FFMPEG POST-PROCESSING (Variable Trim, Micro-Zoom, Clean Metadata) ---
+# --- PRO FFMPEG POST-PROCESSING (Bottom Watermark Crop + Loudnorm -14 LUFS + Anti-Template) ---
 
 def assemble_final_short(
     clip_paths: list[Path],
     final_output: Path,
     seed: int,
 ) -> tuple[Path, int, float]:
-    """Dynamically stitches N clips with variable trims, subtle crop/color variance, and stripped metadata."""
+    """Crops bottom AI text edge, trims intro for instant hook, normalizes audio to -14 LUFS."""
     n_clips = len(clip_paths)
     if n_clips == 0:
         raise RuntimeError("No clips generated to assemble.")
@@ -739,27 +707,31 @@ def assemble_final_short(
     rng = random.Random(seed)
     crf_val = rng.randint(19, 22)
     audio_br = rng.choice(["160k", "192k"])
-    sat_val = round(rng.uniform(0.97, 1.07), 2)
-    contrast_val = round(rng.uniform(0.98, 1.04), 2)
+    sat_val = round(rng.uniform(0.99, 1.07), 2)
+    contrast_val = round(rng.uniform(0.99, 1.04), 2)
     sharp_val = round(rng.uniform(0.55, 0.85), 2)
-    bgm_vol = round(rng.uniform(0.08, 0.13), 2)
-    sfx_vol = round(rng.uniform(0.48, 0.62), 2)
+    bgm_vol = round(rng.uniform(0.11, 0.16), 2)
+    sfx_vol = round(rng.uniform(0.45, 0.60), 2)
 
     trimmed_clips = []
     clip_durations = []
 
     for i, clip in enumerate(clip_paths):
         trimmed = WORK_DIR / f"trim_{i}_{rng.randint(100, 999)}.mp4"
-        ss_val = round(rng.uniform(0.10, 0.22), 2)
-        dur_val = round(rng.uniform(4.25, 4.72), 2)
+        # Trim slightly deeper on Scene 1 so Frame 1 opens straight into crisp movement
+        ss_val = round(rng.uniform(0.20, 0.30), 2) if i == 0 else round(rng.uniform(0.12, 0.20), 2)
+        dur_val = round(rng.uniform(4.20, 4.65), 2)
         clip_durations.append(dur_val)
 
-        # Subtle micro-zoom variation (100% - 104%) so frame geometry isn't robotically identical
-        zoom_factor = round(rng.uniform(1.00, 1.04), 3)
+        # Zoom 1.07x-1.10x and crop top-anchored to cleanly slice off bottom ~6% (kills AI fake subtitles)
+        zoom_factor = round(rng.uniform(1.07, 1.10), 3)
         zw = (int(round(1080 * zoom_factor)) // 2) * 2
         zh = (int(round(1920 * zoom_factor)) // 2) * 2
+        crop_x = max(0, (zw - 1080) // 2)
+        crop_y = max(0, int((zh - 1920) * 0.15))
+
         vf_str = (
-            f"fps=24,scale={zw}:{zh}:flags=lanczos,crop=1080:1920,"
+            f"fps=24,scale={zw}:{zh}:flags=lanczos,crop=1080:1920:{crop_x}:{crop_y},"
             f"unsharp=5:5:{sharp_val}:3:3:0.35,"
             f"eq=saturation={sat_val}:contrast={contrast_val}"
         )
@@ -817,11 +789,13 @@ def assemble_final_short(
         trans_sec = sum(clip_durations[:mid]) - (0.15 * mid)
         sfx_delay_ms = max(500, int(trans_sec * 1000))
 
+    # normalize=0 prevents FFmpeg from cutting volume by 1/3; loudnorm hits YouTube's -14 LUFS target
     audio_mix = (
-        f"[0:a]volume=1.05[orig];"
+        f"[0:a]volume=1.0[orig];"
         f"[1:a]volume={bgm_vol}[bgm];"
         f"[2:a]adelay={sfx_delay_ms}|{sfx_delay_ms},volume={sfx_vol}[sfx1];"
-        "[orig][bgm][sfx1]amix=inputs=3:duration=first:dropout_transition=2[final_a]"
+        "[orig][bgm][sfx1]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,"
+        "loudnorm=I=-14:TP=-1.5:LRA=11[final_a]"
     )
 
     cmd_final = [
@@ -916,7 +890,7 @@ def main():
         f"Weekly Off-Day={WEEKDAY_NAMES[off_weekday]} | Active Slots={active_slots} | Current Slot={slot_idx}"
     )
 
-    # Scheduled runs enforce Mon-Fri random off-day, warm-up / rotate345 slot limits & anti-duplicate guard
+    # Scheduled runs enforce Mon-Fri random off-day, 21-day warm-up / rotate345 slot limits & anti-duplicate guard
     if not is_manual:
         if is_off_day:
             print(f"[Anti-Bot SKIP] Today ({WEEKDAY_NAMES[cycle_date.weekday()]}) is this week's random off-day. Zero uploads.")
@@ -939,9 +913,6 @@ def main():
     else:
         print("[Manual Run] Bypassing off-day, slot limits, and start jitter.")
 
-    # Optional auto-comment (only active if ENABLE_AUTO_COMMENT=true)
-    post_pending_comments(history)
-
     if WORK_DIR.exists():
         shutil.rmtree(WORK_DIR)
     WORK_DIR.mkdir(parents=True, exist_ok=True)
@@ -954,19 +925,19 @@ def main():
 
     plan = generate_story_plan(concept, history)
     char_anchor = plan["character_anchor"]
-    max_allowed = min(concept.get("max_scenes", 6), 6)
+    max_allowed = min(concept.get("max_scenes", 4), 4)
     scenes_to_render = (plan.get("scenes") or [])[:max_allowed]
     if not scenes_to_render:
         raise RuntimeError("Gemini returned an empty scenes list.")
 
-    print(f"[Director] Story Length Decided: {len(scenes_to_render)} scenes (~{round(len(scenes_to_render) * 4.5, 1)}s)")
+    print(f"[Director] Story Length Decided: {len(scenes_to_render)} scenes (~{round(len(scenes_to_render) * 4.4, 1)}s)")
     category_id, category_name = resolve_category_id(plan.get("category_id"), concept)
 
-    # Sanitize metadata so Made for Kids stays False and #Shorts is present
-    clean_title = sanitize_text_for_mfk_no(plan.get("title", "Cute 3D Animation #Shorts"))
+    # Clean human-like title (no robotic #Shorts spam) & COPPA-safe description/tags
+    clean_title = sanitize_human_title(plan.get("title", "Wait for the ending!"))
     clean_desc = sanitize_text_for_mfk_no(plan.get("description", ""))
     if "#shorts" not in clean_desc.lower():
-        clean_desc = f"{clean_desc}\n#3danimation #funnycartoon #Shorts".strip()
+        clean_desc = f"{clean_desc}\n#3danimation #funnycartoon #shorts".strip()
     clean_tags = sanitize_tags(plan.get("tags"), concept["id"])
     pin_comment = (plan.get("pin_comment") or "Which moment got you? 😄").strip()
 
@@ -1028,8 +999,6 @@ def main():
         "scheduled_utc": publish_utc,
         "lead_minutes": lead_minutes,
         "pin_comment": pin_comment,
-        "comment_posted": False,
-        "comment_attempts": 0,
     })
     save_history(history)
 
@@ -1037,7 +1006,7 @@ def main():
     print(f"Video URL      : https://youtube.com/shorts/{video_id}")
     print(f"Phase          : {phase_label}")
     print(f"Scenes & Length: {len(clip_paths)} scenes (~{approx_duration}s)")
-    print(f"Unique File    : {unique_filename} (CRF={crf_used}, metadata stripped, faststart)")
+    print(f"Unique File    : {unique_filename} (CRF={crf_used}, bottom-crop, -14 LUFS, metadata stripped)")
     print(f"Title          : {clean_title}")
     print(f"Category       : {category_name} (ID={category_id})")
     print(f"Tags           : {', '.join(clean_tags)}")
