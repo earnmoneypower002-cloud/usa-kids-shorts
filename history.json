@@ -191,5 +191,39 @@
     "scheduled_utc": "2026-12-24T18:55:00Z",
     "lead_minutes": 79,
     "pin_comment": "Would you let him keep the cookie after that wink? 🍪😂"
+  },
+  {
+    "timestamp_utc": "2026-12-24T18:49:17.986860+00:00",
+    "cycle_date": "2026-12-24",
+    "slot_index": 2,
+    "concept_id": "weather_puddle_comedy",
+    "scene_count": 3,
+    "rough_duration_sec": 13.0,
+    "approx_duration_sec": 11.9,
+    "kept_segments": [
+      [
+        0.0,
+        4.1
+      ],
+      [
+        4.5,
+        8.1
+      ],
+      [
+        8.7,
+        12.8
+      ]
+    ],
+    "editor_score": 9,
+    "editor_notes": "Trimmed dead air between transitions to maintain rapid Shorts pacing.",
+    "category_id": "15",
+    "category_name": "Pets & Animals",
+    "file_name": "grumpy_cloud_dec25_3479.mp4",
+    "crf": 19,
+    "title": "This angry cloud had personal beef 🌧️",
+    "video_id": "HgJ4WEiyZzE",
+    "scheduled_utc": "2026-12-24T19:53:00Z",
+    "lead_minutes": 64,
+    "pin_comment": "Did the tiny rainbow fix his mood or what? 🌈😂"
   }
 ]
