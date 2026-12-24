@@ -157,5 +157,39 @@
     "scheduled_utc": "2026-12-24T17:40:00Z",
     "lead_minutes": 63,
     "pin_comment": "Which donut would you have rescued first? 🍩👇"
+  },
+  {
+    "timestamp_utc": "2026-12-24T17:36:13.946298+00:00",
+    "cycle_date": "2026-12-24",
+    "slot_index": 1,
+    "concept_id": "sneaky_snack_heist",
+    "scene_count": 3,
+    "rough_duration_sec": 12.5,
+    "approx_duration_sec": 10.1,
+    "kept_segments": [
+      [
+        0.0,
+        3.4
+      ],
+      [
+        4.1,
+        7.9
+      ],
+      [
+        8.4,
+        11.2
+      ]
+    ],
+    "editor_score": 9,
+    "editor_notes": "Trimmed dead air and repetitive ending loop to maximize short-form retention.",
+    "category_id": "15",
+    "category_name": "Pets & Animals",
+    "file_name": "raccoon_heist_dec24_5695.mp4",
+    "crf": 19,
+    "title": "Raccoon gets trapped by his own cookie 😅",
+    "video_id": "kCfXyOndyi8",
+    "scheduled_utc": "2026-12-24T18:55:00Z",
+    "lead_minutes": 79,
+    "pin_comment": "Would you let him keep the cookie after that wink? 🍪😂"
   }
 ]
