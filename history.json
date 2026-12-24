@@ -225,5 +225,35 @@
     "scheduled_utc": "2026-12-24T19:53:00Z",
     "lead_minutes": 64,
     "pin_comment": "Did the tiny rainbow fix his mood or what? 🌈😂"
+  },
+  {
+    "timestamp_utc": "2026-12-24T19:47:58.148882+00:00",
+    "cycle_date": "2026-12-24",
+    "slot_index": 3,
+    "concept_id": "animal_food_race",
+    "scene_count": 3,
+    "rough_duration_sec": 13.0,
+    "approx_duration_sec": 9.3,
+    "kept_segments": [
+      [
+        0.0,
+        4.8
+      ],
+      [
+        8.0,
+        12.5
+      ]
+    ],
+    "editor_score": 9,
+    "editor_notes": "Trimmed slow reaction frame between the explosion and the frosting face-plant to maximize pacing.",
+    "category_id": "15",
+    "category_name": "Pets & Animals",
+    "file_name": "cupcake_tug_war_dec25_3147.mp4",
+    "crf": 19,
+    "title": "That frosting explosion was 100% personal 🧁",
+    "video_id": "Ye8bpb_0EA8",
+    "scheduled_utc": "2026-12-24T20:56:00Z",
+    "lead_minutes": 68,
+    "pin_comment": "Who won the tug of war honestly? 😂"
   }
 ]
