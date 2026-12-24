@@ -123,5 +123,39 @@
     "scheduled_utc": "2026-12-22T21:06:00Z",
     "lead_minutes": 65,
     "pin_comment": "What sour food made your face do this exact same thing? 🍋😂"
+  },
+  {
+    "timestamp_utc": "2026-12-24T16:37:28.270023+00:00",
+    "cycle_date": "2026-12-24",
+    "slot_index": 0,
+    "concept_id": "mini_vehicle_mishap",
+    "scene_count": 3,
+    "rough_duration_sec": 12.8,
+    "approx_duration_sec": 11.6,
+    "kept_segments": [
+      [
+        0.0,
+        3.2
+      ],
+      [
+        3.8,
+        8.1
+      ],
+      [
+        8.7,
+        12.75
+      ]
+    ],
+    "editor_score": 9,
+    "editor_notes": "Trimmed dead air between cuts for maximum scroll-stopping retention.",
+    "category_id": "1",
+    "category_name": "Film & Animation",
+    "file_name": "duckling_donut_dec24_5558.mp4",
+    "crf": 20,
+    "title": "That donut stack never stood a chance 🍩",
+    "video_id": "C_muOHSUnmU",
+    "scheduled_utc": "2026-12-24T17:40:00Z",
+    "lead_minutes": 63,
+    "pin_comment": "Which donut would you have rescued first? 🍩👇"
   }
 ]
