@@ -1,62 +1,56 @@
-name: USA Kids 3D Shorts Auto-Pilot
+name: Facebook Reels 3D Auto-Pilot
 
 on:
+  schedule:
+    - cron: '45 15 * * *'  # Slot 0: 9:15 PM IST  -> ~11:10 PM IST publish
+    - cron: '55 16 * * *'  # Slot 1: 10:25 PM IST -> ~12:12 AM IST publish
+    - cron: '5 18 * * *'   # Slot 2: 11:35 PM IST -> ~1:18 AM IST publish
+    - cron: '10 19 * * *'  # Slot 3: 12:40 AM IST -> ~2:22 AM IST publish
+    - cron: '20 20 * * *'  # Slot 4: 1:50 AM IST  -> ~3:35 AM IST publish
+
   workflow_dispatch:
     inputs:
       slot_index:
-        description: "Manual Slot Index (0..4, leave empty for 65-112 min ahead)"
+        description: 'Optional slot (0-4). Leave blank for quick test schedule.'
         required: false
-        default: ""
-  schedule:
-    # 5 daily slots between 9:15 PM and 1:50 AM IST (~65-70 min apart)
-    - cron: "45 15 * * *"  # 9:15 PM IST  -> target publish ~11:10 PM IST
-    - cron: "55 16 * * *"  # 10:25 PM IST -> target publish ~12:12 AM IST
-    - cron: "5 18 * * *"   # 11:35 PM IST -> target publish ~1:18 AM IST
-    - cron: "10 19 * * *"  # 12:40 AM IST -> target publish ~2:22 AM IST
-    - cron: "20 20 * * *"  # 1:50 AM IST  -> target publish ~3:35 AM IST
+        default: ''
 
 permissions:
   contents: write
 
 concurrency:
-  group: usa-kids-shorts-bot
+  group: fb-reels-autopilot
   cancel-in-progress: false
 
 jobs:
-  build-and-schedule-short:
+  generate-and-upload-reel:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
-      - name: Install FFmpeg and Fonts
+      - name: Install FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          sudo apt-get install -y ffmpeg
 
-      - name: Install Python Dependencies
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Generate and Schedule 3D Short (Anti-Bot Enabled)
+      - name: Generate, AI-Edit & Upload Facebook Reel
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          SCHEDULE_CRON: ${{ github.event.schedule }}
-          SLOT_INDEX: ${{ github.event.inputs.slot_index }}
-          DAILY_MODE: ${{ vars.DAILY_MODE || 'rotate345' }}
-          CHANNEL_SEED: ${{ vars.CHANNEL_SEED || '94721' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
           HF_TOKENS: ${{ secrets.HF_TOKENS }}
           HF_TOKEN_1: ${{ secrets.HF_TOKEN_1 }}
           HF_TOKEN_2: ${{ secrets.HF_TOKEN_2 }}
@@ -78,14 +72,24 @@ jobs:
           HF_TOKEN_18: ${{ secrets.HF_TOKEN_18 }}
           HF_TOKEN_19: ${{ secrets.HF_TOKEN_19 }}
           HF_TOKEN_20: ${{ secrets.HF_TOKEN_20 }}
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          SLOT_INDEX: ${{ github.event.inputs.slot_index }}
+          DAILY_MODE: ${{ vars.DAILY_MODE }}
+          CHANNEL_SEED: ${{ vars.CHANNEL_SEED }}
+          FB_API_VERSION: ${{ vars.FB_API_VERSION }}
         run: python main.py
 
-      - name: Save Updated History
-        if: always()
+      - name: Commit updated history.json
+        if: success()
         run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -f history.json ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
             git add history.json
-            git diff --staged --quiet || (git commit -m "chore: update upload history" && git pull --rebase || true && git push)
+            if ! git diff --cached --quiet; then
+              git commit -m "Update Facebook Reels upload history [skip ci]"
+              git pull --rebase origin main || git pull --rebase
+              git push
+            fi
           fi
